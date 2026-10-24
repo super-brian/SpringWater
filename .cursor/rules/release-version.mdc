@@ -1,0 +1,19 @@
+---
+description: Bump Bethlehem major.minor.patch when the user asks to release or push a release
+alwaysApply: true
+---
+
+# Release version
+
+The app version is `<Version>` in `Bethlehem/Bethlehem.csproj`. It uses major.minor.patch only, starting from the number already in that file.
+
+When the user asks to release, push a release, or ship a Release build:
+
+1. Read the current `<Version>`.
+2. Bump once, before the Release build:
+   - They said major: increase major by 1, set minor and patch to 0.
+   - They said minor: increase minor by 1, set patch to 0.
+   - Otherwise, including a plain release: increase patch by 1.
+3. Do not guess major or minor from the diff. A new screen or behavior is not minor unless they say minor. A rewrite is not major unless they say major.
+4. Do not bump on an ordinary Release build, rebuild, or debug build. One request is one bump.
+5. Leave the number alone if this release was already bumped in the same request.

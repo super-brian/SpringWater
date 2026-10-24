@@ -16,6 +16,18 @@
         WindowStartupLocation="CenterScreen"
         Closing="Window_OnClosing"
         PreviewKeyDown="Window_OnPreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="ModeButton" TargetType="ToggleButton" BasedOn="{StaticResource {x:Static ToolBar.ToggleButtonStyleKey}}">
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="Margin" Value="1,0" />
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="FontWeight" Value="Bold" />
+                    <Setter Property="Background" Value="#FFD6E4F0" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <DockPanel>
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="파일(_F)">
@@ -25,7 +37,7 @@
             </MenuItem>
             <MenuItem Header="편집(_E)">
                 <MenuItem Header="복사" InputGestureText="Ctrl+C" Click="Copy_OnClick" />
-                <MenuItem Header="성경절 찾기" InputGestureText="Ctrl+G" Click="FocusGoto_OnClick" />
+                <MenuItem Header="성구보기" InputGestureText="Ctrl+G" Click="FocusGoto_OnClick" />
             </MenuItem>
             <MenuItem Header="보기(_V)">
                 <MenuItem x:Name="Panes1" Header="창 1개" IsCheckable="True" Tag="1" Click="PaneCount_OnClick" />
@@ -48,7 +60,9 @@
                 <MenuItem Header="글꼴 작게" Click="FontSmaller_OnClick" />
             </MenuItem>
             <MenuItem Header="찾기(_S)">
-                <MenuItem Header="성구 찾기" InputGestureText="Ctrl+F" Click="Search_OnClick" />
+                <MenuItem Header="단어로성구찾기" InputGestureText="Ctrl+F" Click="Search_OnClick" />
+                <MenuItem x:Name="SearchVersionMenu" Header="단어로성구찾기 버전" />
+                <MenuItem x:Name="PassageVersionMenu" Header="성구보기 버전" />
                 <MenuItem Header="이전 장" Click="PrevChapter_OnClick" />
                 <MenuItem Header="다음 장" Click="NextChapter_OnClick" />
                 <MenuItem Header="이전 책" Click="PrevBook_OnClick" />
@@ -66,30 +80,30 @@
 
         <ToolBarTray DockPanel.Dock="Top">
             <ToolBar>
-                <Button ToolTip="이전 책" Click="PrevBook_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE892;" FontSize="14" Padding="8,2" />
-                <Button ToolTip="이전 장" Click="PrevChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72B;" FontSize="14" Padding="8,2" />
-                <ComboBox x:Name="BookCombo" Width="210" Margin="6,0,0,0" DisplayMemberPath="Label" SelectionChanged="BookCombo_OnSelectionChanged" />
-                <ComboBox x:Name="ChapterCombo" Width="64" Margin="6,0,0,0" SelectionChanged="ChapterCombo_OnSelectionChanged" />
-                <Button Margin="6,0,0,0" ToolTip="다음 장" Click="NextChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72A;" FontSize="14" Padding="8,2" />
-                <Button ToolTip="다음 책" Click="NextBook_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE893;" FontSize="14" Padding="8,2" />
+                <ToggleButton x:Name="ReaderModeButton" Style="{StaticResource ModeButton}" Content="성경보기" ToolTip="성경보기" Click="ShowReader_OnClick" IsChecked="True" />
+                <ToggleButton x:Name="SearchModeButton" Style="{StaticResource ModeButton}" Content="단어로성구찾기" ToolTip="단어로성구찾기" Click="Search_OnClick" />
+                <ToggleButton x:Name="PassageModeButton" Style="{StaticResource ModeButton}" Content="성구보기" ToolTip="성구보기" Click="PassageMode_OnClick" />
                 <Separator />
-                <TextBox x:Name="GotoBox" Width="150" Margin="4,0,0,0" VerticalAlignment="Center"
-                         ToolTip="예: 요3:16, 창 1:1, John 3:16"
-                         KeyDown="GotoBox_OnKeyDown" />
-                <Button Margin="4,0,0,0" Content="이동" Click="Goto_OnClick" Padding="8,2" />
-                <Separator />
-                <Button ToolTip="성경보기" Click="ShowReader_OnClick" Content="보기" Padding="8,2" />
-                <Button ToolTip="성구 찾기" Click="Search_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE721;" FontSize="14" Padding="8,2" />
                 <Button ToolTip="복사" Click="Copy_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE8C8;" FontSize="14" Padding="8,2" />
-                <Separator />
                 <Button ToolTip="글꼴 작게" Click="FontSmaller_OnClick" Content="A-" FontSize="13" Padding="6,2" FontWeight="SemiBold" />
                 <Button ToolTip="글꼴 크게" Click="FontBigger_OnClick" Content="A+" FontSize="13" Padding="6,2" FontWeight="SemiBold" />
+                <Separator x:Name="ReaderNavSeparator" />
+                <Button x:Name="PrevBookButton" ToolTip="이전 책" Click="PrevBook_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE892;" FontSize="14" Padding="8,2" />
+                <Button x:Name="PrevChapterButton" ToolTip="이전 장" Click="PrevChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72B;" FontSize="14" Padding="8,2" />
+                <TextBlock x:Name="OldBookLabel" Text="구약" Margin="8,0,2,0" VerticalAlignment="Center" />
+                <ComboBox x:Name="OldBookCombo" Width="188" ToolTip="구약" DisplayMemberPath="Label" SelectionChanged="OldBookCombo_OnSelectionChanged" />
+                <TextBlock x:Name="NewBookLabel" Text="신약" Margin="8,0,2,0" VerticalAlignment="Center" />
+                <ComboBox x:Name="NewBookCombo" Width="188" ToolTip="신약" DisplayMemberPath="Label" SelectionChanged="NewBookCombo_OnSelectionChanged" />
+                <ComboBox x:Name="ChapterCombo" Width="64" Margin="6,0,0,0" SelectionChanged="ChapterCombo_OnSelectionChanged" />
+                <Button x:Name="NextChapterButton" Margin="6,0,0,0" ToolTip="다음 장" Click="NextChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72A;" FontSize="14" Padding="8,2" />
+                <Button x:Name="NextBookButton" ToolTip="다음 책" Click="NextBook_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE893;" FontSize="14" Padding="8,2" />
             </ToolBar>
         </ToolBarTray>
 
         <Grid>
             <Grid x:Name="PaneHost" />
             <local:SearchView x:Name="SearchPanel" Visibility="Collapsed" />
+            <local:PassageView x:Name="PassagePanel" Visibility="Collapsed" />
         </Grid>
     </DockPanel>
 </Window>

@@ -1,13 +1,24 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Bethlehem;
 
 public partial class MainWindow : Window, IBibleHost
 {
     private static readonly string[] PreferredTranslations = ["kornkrv", "kordob", "engNASB", "engNLT", "ENGKJV", "Korhrv"];
+
+    private static string AppTitle
+    {
+        get
+        {
+            var version = Assembly.GetExecutingAssembly().GetName().Version;
+            return version is null ? "Bethlehem" : "Bethlehem " + version.ToString(3);
+        }
+    }
 
     private readonly AppSettings _settings;
     private readonly BibleCache _cache = new();
@@ -17,18 +28,32 @@ public partial class MainWindow : Window, IBibleHost
     private bool _suppress;
     private bool _scrollSync;
     private bool _searchOpen;
+    private bool _passageOpen;
 
     public MainWindow()
     {
         _settings = SettingsStore.Load();
         InitializeComponent();
+        Title = AppTitle;
         SearchPanel.StatusChanged += (_, text) => StatusText.Text = text;
         SearchPanel.VerseChosen += (_, verse) =>
         {
             ShowReader();
             NavigateTo(verse.Book, verse.Chapter, verse.Verse);
         };
-        BookCombo.ItemsSource = BibleCatalog.Books;
+        PassagePanel.VerseChosen += (_, verse) =>
+        {
+            ShowReader();
+            NavigateTo(verse.Book, verse.Chapter, verse.Verse);
+        };
+        PassagePanel.ReferenceSubmitted += (_, text) => GoToReference(text);
+        PassagePanel.ReaderVersionsRequested += (_, _) => ApplyPassageVersionChoice(ReaderVersionIds());
+        PassagePanel.VersionSetRequested += (_, ids) => ApplyPassageVersionChoice(ids);
+        SearchPanel.ReaderVersionsRequested += (_, _) => ApplySearchVersionChoice(ReaderVersionIds());
+        SearchPanel.VersionSetRequested += (_, ids) => ApplySearchVersionChoice(ids);
+        SearchPanel.VersionsSearched += (_, ids) => RememberSearchVersions(ids);
+        OldBookCombo.ItemsSource = BibleCatalog.Books.Where(book => book.Number <= 39).ToList();
+        NewBookCombo.ItemsSource = BibleCatalog.Books.Where(book => book.Number >= 40).ToList();
 
         var folder = DataLocator.FindBibleFolder();
         if (folder is not null)
@@ -50,6 +75,13 @@ public partial class MainWindow : Window, IBibleHost
         StatusText.Text = _translations.Count == 0
             ? "BethlehemOld folder with .bdf files was not found."
             : $"Loaded {_translations.Count} translations from {folder}";
+        _settings.PassageVersionSets ??= [];
+        _settings.SearchVersionSets ??= [];
+        PassagePanel.EnsureReady(_translations);
+        SearchPanel.EnsureReady(_translations);
+        RebuildPassageVersionMenu();
+        RebuildSearchVersionMenu();
+        UpdateModeButtons();
     }
 
     public BibleCache Cache => _cache;
@@ -69,6 +101,11 @@ public partial class MainWindow : Window, IBibleHost
 
     private void NavigateTo(int book, int chapter, int verse, bool recordHistory)
     {
+        if (_passageOpen)
+        {
+            ShowReader();
+        }
+
         var info = BibleCatalog.Find(book);
         if (info is null)
         {
@@ -107,7 +144,7 @@ public partial class MainWindow : Window, IBibleHost
             PushHistory(book, chapter, verse);
         }
 
-        Title = $"Bethlehem - {info.Abbr} {chapter}";
+        Title = $"{AppTitle} - {info.Abbr} {chapter}";
         var active = ActivePane();
         StatusText.Text = $"{info.Korean} {chapter}:{verse}  {active.SelectedTranslationName}";
     }
@@ -231,10 +268,41 @@ public partial class MainWindow : Window, IBibleHost
     private void SyncToolbar(BibleBook book, int chapter)
     {
         _suppress = true;
-        BookCombo.SelectedItem = book;
+        var oldTestament = book.Number <= 39;
+        OldBookCombo.SelectedItem = oldTestament ? book : null;
+        NewBookCombo.SelectedItem = oldTestament ? null : book;
+        MarkBookCombo(OldBookCombo, oldTestament);
+        MarkBookCombo(NewBookCombo, !oldTestament);
         ChapterCombo.ItemsSource = Enumerable.Range(1, book.Chapters).ToList();
         ChapterCombo.SelectedItem = chapter;
         _suppress = false;
+    }
+
+    private static void MarkBookCombo(ComboBox combo, bool active)
+    {
+        combo.Background = active
+            ? new SolidColorBrush(Color.FromRgb(214, 228, 240))
+            : Brushes.White;
+        combo.BorderBrush = active
+            ? new SolidColorBrush(Color.FromRgb(47, 84, 150))
+            : new SolidColorBrush(Color.FromRgb(170, 170, 170));
+        combo.BorderThickness = new Thickness(active ? 2 : 1);
+        combo.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+    }
+
+    private BibleBook? SelectedToolbarBook()
+    {
+        if (OldBookCombo.SelectedItem is BibleBook oldBook)
+        {
+            return oldBook;
+        }
+
+        if (NewBookCombo.SelectedItem is BibleBook newBook)
+        {
+            return newBook;
+        }
+
+        return null;
     }
 
     private void SyncToolbarFromActivePane()
@@ -250,7 +318,7 @@ public partial class MainWindow : Window, IBibleHost
         _settings.Chapter = pane.Chapter;
         _settings.Verse = pane.Verse;
         SyncToolbar(book, pane.Chapter);
-        Title = $"Bethlehem - {book.Abbr} {pane.Chapter}";
+        Title = $"{AppTitle} - {book.Abbr} {pane.Chapter}";
     }
 
     private IEnumerable<VersePane> TargetPanes()
@@ -391,9 +459,19 @@ public partial class MainWindow : Window, IBibleHost
         _settings.BlankLine = BlankLineMenu.IsChecked == true;
     }
 
-    private void BookCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OldBookCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppress || BookCombo.SelectedItem is not BibleBook book)
+        if (_suppress || OldBookCombo.SelectedItem is not BibleBook book)
+        {
+            return;
+        }
+
+        NavigateTo(book.Number, 1, 1);
+    }
+
+    private void NewBookCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppress || NewBookCombo.SelectedItem is not BibleBook book)
         {
             return;
         }
@@ -403,7 +481,7 @@ public partial class MainWindow : Window, IBibleHost
 
     private void ChapterCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppress || BookCombo.SelectedItem is not BibleBook book || ChapterCombo.SelectedItem is not int chapter)
+        if (_suppress || SelectedToolbarBook() is not BibleBook book || ChapterCombo.SelectedItem is not int chapter)
         {
             return;
         }
@@ -552,35 +630,243 @@ public partial class MainWindow : Window, IBibleHost
         NavigateTo(next.Number, 1, 1);
     }
 
-    private void Goto_OnClick(object sender, RoutedEventArgs e)
+    private void GoToReference(string text)
     {
-        GoToReference();
+        if (!BibleCatalog.TryParsePassage(text, out var request, out var error) || request is null)
+        {
+            StatusText.Text = error;
+            return;
+        }
+
+        if (request.IsSingleVerse)
+        {
+            ShowReader();
+            var span = request.Spans[0];
+            NavigateTo(request.Book.Number, span.Chapter, span.StartVerse);
+            return;
+        }
+
+        ShowPassage(request);
     }
 
-    private void GotoBox_OnKeyDown(object sender, KeyEventArgs e)
+    private PassageRequest? _passageRequest;
+
+    private void ShowPassage(PassageRequest request)
     {
-        if (e.Key != Key.Enter)
+        if (_translations.Count == 0)
         {
             return;
         }
 
-        GoToReference();
-        e.Handled = true;
-    }
-
-    private void GoToReference()
-    {
-        if (!BibleCatalog.TryParseReference(GotoBox.Text, out var book, out var chapter, out var verse))
+        if (!_passageOpen)
         {
-            StatusText.Text = "성경절의 입력 형식이 틀렸습니다. 예: 요3:16, 창 1:1, John 3:16";
+            EnterPassageMode(resetVersions: true);
+        }
+
+        var columns = PassagePanel.SelectedTranslations()
+            .Select(info => (Info: info, ShortName: info.ShortName))
+            .ToList();
+        if (columns.Count == 0)
+        {
+            StatusText.Text = "번역판을 선택하십시오.";
             return;
         }
 
-        NavigateTo(book, chapter, verse);
+        _passageRequest = request;
+        try
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            StatusText.Text = PassagePanel.Show(_cache, columns, request, _settings);
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+
+        RememberPassageVersions(columns.Select(column => column.Info.Id).ToArray());
+    }
+
+    private void PassageMode_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_translations.Count == 0)
+        {
+            UpdateModeButtons();
+            return;
+        }
+
+        if (_passageOpen)
+        {
+            UpdateModeButtons();
+            PassagePanel.FocusReference();
+            return;
+        }
+
+        EnterPassageMode(resetVersions: true);
+        PassagePanel.FocusReference();
+    }
+
+    private void EnterPassageMode(bool resetVersions)
+    {
+        PassagePanel.EnsureReady(_translations);
+        if (resetVersions)
+        {
+            ApplyPreferredPassageVersions();
+        }
+
+        _searchOpen = false;
+        SearchPanel.Visibility = Visibility.Collapsed;
+        _passageOpen = true;
+        PaneHost.Visibility = Visibility.Collapsed;
+        PassagePanel.Visibility = Visibility.Visible;
+        Title = AppTitle + " - 성구보기";
+        UpdateModeButtons();
+    }
+
+    private void ApplyPreferredSearchVersions()
+    {
+        foreach (var set in _settings.SearchVersionSets)
+        {
+            if (SearchPanel.Describe(set).Length > 0)
+            {
+                SearchPanel.SetCheckedIds(set);
+                return;
+            }
+        }
+
+        SearchPanel.SetCheckedIds(ReaderVersionIds());
+    }
+
+    private void ApplySearchVersionChoice(IReadOnlyList<string> ids)
+    {
+        if (_translations.Count == 0)
+        {
+            return;
+        }
+
+        var openSearch = _searchOpen;
+        if (!openSearch)
+        {
+            Search_OnClick(this, new RoutedEventArgs());
+        }
+
+        SearchPanel.SetCheckedIds(ids);
+        if (SearchPanel.HasTerms())
+        {
+            SearchPanel.SearchAgain();
+        }
+    }
+
+    private void RememberSearchVersions(IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        _settings.SearchVersionSets ??= [];
+        var key = string.Join("\n", ids);
+        _settings.SearchVersionSets.RemoveAll(set =>
+            string.Join("\n", set).Equals(key, StringComparison.OrdinalIgnoreCase));
+        _settings.SearchVersionSets.Insert(0, ids.ToArray());
+        if (_settings.SearchVersionSets.Count > 20)
+        {
+            _settings.SearchVersionSets.RemoveRange(20, _settings.SearchVersionSets.Count - 20);
+        }
+
+        Dispatcher.BeginInvoke(new Action(RebuildSearchVersionMenu));
+    }
+
+    private void RebuildSearchVersionMenu()
+    {
+        var sets = _settings.SearchVersionSets ?? [];
+        SearchPanel.RebuildVersionMenu(sets);
+        SearchPanel.FillVersionMenu(SearchVersionMenu.Items, sets);
+    }
+
+    private void ApplyPreferredPassageVersions()
+    {
+        foreach (var set in _settings.PassageVersionSets)
+        {
+            if (DescribePassageVersions(set).Length > 0)
+            {
+                PassagePanel.SetCheckedIds(set);
+                return;
+            }
+        }
+
+        PassagePanel.SetCheckedIds(ReaderVersionIds());
+    }
+
+    private void ApplyPassageVersionChoice(IReadOnlyList<string> ids)
+    {
+        if (!_passageOpen)
+        {
+            EnterPassageMode(resetVersions: false);
+        }
+
+        PassagePanel.SetCheckedIds(ids);
+        if (_passageRequest is not null)
+        {
+            ShowPassage(_passageRequest);
+        }
+    }
+
+    private void RememberPassageVersions(IReadOnlyList<string> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        _settings.PassageVersionSets ??= [];
+        var ordered = PassagePanel.SelectedTranslations().Select(info => info.Id).ToArray();
+        var key = string.Join("\n", ordered);
+        _settings.PassageVersionSets.RemoveAll(set =>
+            string.Join("\n", set).Equals(key, StringComparison.OrdinalIgnoreCase));
+        _settings.PassageVersionSets.Insert(0, ordered);
+        if (_settings.PassageVersionSets.Count > 20)
+        {
+            _settings.PassageVersionSets.RemoveRange(20, _settings.PassageVersionSets.Count - 20);
+        }
+
+        Dispatcher.BeginInvoke(new Action(RebuildPassageVersionMenu));
+    }
+
+    private void RebuildPassageVersionMenu()
+    {
+        var sets = _settings.PassageVersionSets ?? [];
+        PassagePanel.RebuildVersionMenu(sets);
+        PassagePanel.FillVersionMenu(PassageVersionMenu.Items, sets);
+    }
+
+    private string DescribePassageVersions(IReadOnlyList<string> ids)
+    {
+        return PassagePanel.Describe(ids);
+    }
+
+    private string[] ReaderVersionIds()
+    {
+        return _panes
+            .Select(pane => pane.SelectedTranslationId)
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Cast<string>()
+            .ToArray();
     }
 
     private void Copy_OnClick(object sender, RoutedEventArgs e)
     {
+        if (_searchOpen)
+        {
+            CopySearchSelection();
+            return;
+        }
+
+        if (_passageOpen)
+        {
+            return;
+        }
+
         var pane = ActivePane();
         var verses = pane.SelectedVerses;
         if (verses.Count == 0)
@@ -598,31 +884,45 @@ public partial class MainWindow : Window, IBibleHost
             : "Copied " + verses.Count + " verses";
     }
 
+    private void CopySearchSelection()
+    {
+        var lines = SearchPanel.SelectedLines();
+        if (lines.Count == 0)
+        {
+            StatusText.Text = "성경절을 선택하지 않았습니다.";
+            return;
+        }
+
+        Clipboard.SetText(string.Join(Environment.NewLine, lines));
+        StatusText.Text = lines.Count == 1 ? "Copied 1 verse" : "Copied " + lines.Count + " verses";
+    }
+
     private void Search_OnClick(object sender, RoutedEventArgs e)
     {
         if (_translations.Count == 0)
         {
+            UpdateModeButtons();
             return;
         }
 
         if (_searchOpen)
         {
+            UpdateModeButtons();
             SearchPanel.FocusFirstWord();
             return;
         }
 
-        var selected = _panes
-            .Select(pane => pane.SelectedTranslationId)
-            .Where(id => !string.IsNullOrEmpty(id))
-            .Cast<string>()
-            .ToArray();
         SearchPanel.UseCache(_cache);
-        SearchPanel.EnsureReady(_translations, selected);
+        SearchPanel.EnsureReady(_translations);
+        ApplyPreferredSearchVersions();
         SearchPanel.ApplyStyle(_settings);
+        _passageOpen = false;
+        PassagePanel.Visibility = Visibility.Collapsed;
         _searchOpen = true;
         PaneHost.Visibility = Visibility.Collapsed;
         SearchPanel.Visibility = Visibility.Visible;
-        Title = "Bethlehem - 성구찾기";
+        Title = AppTitle + " - 단어로성구찾기";
+        UpdateModeButtons();
         SearchPanel.FocusFirstWord();
     }
 
@@ -633,24 +933,60 @@ public partial class MainWindow : Window, IBibleHost
 
     private void ShowReader()
     {
-        if (!_searchOpen)
-        {
-            return;
-        }
-
+        var wasOpen = _searchOpen || _passageOpen;
         _searchOpen = false;
+        _passageOpen = false;
         SearchPanel.Visibility = Visibility.Collapsed;
+        PassagePanel.Visibility = Visibility.Collapsed;
         PaneHost.Visibility = Visibility.Visible;
-        if (_panes.Count > 0)
+        if (wasOpen && _panes.Count > 0)
         {
             SyncToolbarFromActivePane();
         }
+
+        UpdateModeButtons();
+    }
+
+    private void UpdateModeButtons()
+    {
+        var passage = _passageOpen;
+        var search = _searchOpen && !passage;
+        var reader = !passage && !search;
+        SetModeButton(ReaderModeButton, reader);
+        SetModeButton(SearchModeButton, search);
+        SetModeButton(PassageModeButton, passage);
+        var nav = reader ? Visibility.Visible : Visibility.Collapsed;
+        ReaderNavSeparator.Visibility = nav;
+        PrevBookButton.Visibility = nav;
+        PrevChapterButton.Visibility = nav;
+        OldBookLabel.Visibility = nav;
+        OldBookCombo.Visibility = nav;
+        NewBookLabel.Visibility = nav;
+        NewBookCombo.Visibility = nav;
+        ChapterCombo.Visibility = nav;
+        NextChapterButton.Visibility = nav;
+        NextBookButton.Visibility = nav;
+    }
+
+    private static void SetModeButton(System.Windows.Controls.Primitives.ToggleButton button, bool on)
+    {
+        button.IsChecked = on;
+        button.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
     }
 
     private void FocusGoto_OnClick(object sender, RoutedEventArgs e)
     {
-        GotoBox.Focus();
-        GotoBox.SelectAll();
+        if (_translations.Count == 0)
+        {
+            return;
+        }
+
+        if (!_passageOpen)
+        {
+            EnterPassageMode(resetVersions: true);
+        }
+
+        PassagePanel.FocusReference();
     }
 
     private void OpenDataFolder_OnClick(object sender, RoutedEventArgs e)
@@ -705,7 +1041,7 @@ public partial class MainWindow : Window, IBibleHost
             return;
         }
 
-        if (e.Key == Key.C && Keyboard.FocusedElement is not TextBox)
+        if (e.Key == Key.C && Keyboard.FocusedElement is not TextBox and not RichTextBox)
         {
             Copy_OnClick(this, new RoutedEventArgs());
             e.Handled = true;

@@ -9,8 +9,13 @@ public partial class SearchView : UserControl
 {
     private const int HitLimit = 3000;
 
+    private static readonly Brush SelectedBrush = Freeze(Color.FromRgb(214, 228, 240));
+
+    private readonly List<HitRow> _hits = [];
     private BibleCache? _cache;
     private bool _ready;
+    private bool _adjustingScope;
+    private int _anchorIndex;
     private FontFamily _fontFamily = new("Malgun Gothic");
     private double _fontSize = 15;
 
@@ -27,39 +32,100 @@ public partial class SearchView : UserControl
 
     public event EventHandler<VerseEntry>? VerseChosen;
 
-    public void EnsureReady(IReadOnlyList<TranslationInfo> translations, IReadOnlyList<string> selectedIds)
+    public event EventHandler? ReaderVersionsRequested;
+
+    public event EventHandler<IReadOnlyList<string>>? VersionSetRequested;
+
+    public event EventHandler<IReadOnlyList<string>>? VersionsSearched;
+
+    public void EnsureReady(IReadOnlyList<TranslationInfo> translations)
     {
         if (_ready)
         {
             return;
         }
 
-        var selected = new HashSet<string>(selectedIds, StringComparer.OrdinalIgnoreCase);
-        var any = false;
         foreach (var info in translations)
         {
-            var box = new CheckBox
+            VersionPanel.Children.Add(new CheckBox
             {
                 Content = info.ShortName,
                 Tag = info,
                 Margin = new Thickness(0, 0, 10, 2),
                 VerticalAlignment = VerticalAlignment.Center,
-                IsChecked = selected.Contains(info.Id),
-            };
-            if (box.IsChecked == true)
-            {
-                any = true;
-            }
-
-            VersionPanel.Children.Add(box);
-        }
-
-        if (!any && VersionPanel.Children.Count > 0 && VersionPanel.Children[0] is CheckBox first)
-        {
-            first.IsChecked = true;
+            });
         }
 
         _ready = true;
+    }
+
+    public void SetCheckedIds(IReadOnlyList<string> ids)
+    {
+        var wanted = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+        foreach (var child in VersionPanel.Children)
+        {
+            if (child is CheckBox { Tag: TranslationInfo info } box)
+            {
+                box.IsChecked = wanted.Contains(info.Id);
+            }
+        }
+    }
+
+    public string Describe(IReadOnlyList<string> ids)
+    {
+        var wanted = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+        var names = new List<string>();
+        foreach (var child in VersionPanel.Children)
+        {
+            if (child is CheckBox { Tag: TranslationInfo info } && wanted.Contains(info.Id))
+            {
+                names.Add(info.ShortName);
+            }
+        }
+
+        return string.Join(", ", names);
+    }
+
+    public void RebuildVersionMenu(IReadOnlyList<string[]> sets)
+    {
+        FillVersionMenu(VersionMenu.Items, sets);
+    }
+
+    public void FillVersionMenu(ItemCollection items, IReadOnlyList<string[]> sets)
+    {
+        items.Clear();
+        var reset = new MenuItem { Header = "성경보기 버전들만" };
+        reset.Click += (_, _) => ReaderVersionsRequested?.Invoke(this, EventArgs.Empty);
+        items.Add(reset);
+        if (sets.Count == 0)
+        {
+            return;
+        }
+
+        items.Add(new Separator());
+        foreach (var set in sets.Take(20))
+        {
+            var label = Describe(set);
+            if (label.Length == 0)
+            {
+                continue;
+            }
+
+            var ids = set;
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => VersionSetRequested?.Invoke(this, ids);
+            items.Add(item);
+        }
+    }
+
+    public bool HasTerms()
+    {
+        return ReadTerms().Count > 0;
+    }
+
+    public void SearchAgain()
+    {
+        RunSearch();
     }
 
     public void UseCache(BibleCache cache)
@@ -91,6 +157,83 @@ public partial class SearchView : UserControl
     {
         Word1.Focus();
         Word1.SelectAll();
+    }
+
+    private void Scope_OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not RadioButton { IsChecked: true } button)
+        {
+            return;
+        }
+
+        button.IsChecked = false;
+        e.Handled = true;
+        SyncScope();
+    }
+
+    private void Scope_OnChecked(object sender, RoutedEventArgs e)
+    {
+        if (_adjustingScope)
+        {
+            return;
+        }
+
+        var fromNumber = 1;
+        var toNumber = BibleCatalog.Books.Count;
+        if (sender == ScopeOld)
+        {
+            toNumber = 39;
+        }
+        else if (sender == ScopeNew)
+        {
+            fromNumber = 40;
+        }
+
+        _adjustingScope = true;
+        FromBook.SelectedItem = BibleCatalog.Find(fromNumber);
+        ToBook.SelectedItem = BibleCatalog.Find(toNumber);
+        _adjustingScope = false;
+    }
+
+    private void BookRange_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_adjustingScope)
+        {
+            return;
+        }
+
+        SyncScope();
+    }
+
+    private void SyncScope()
+    {
+        if (FromBook.SelectedItem is not BibleBook from || ToBook.SelectedItem is not BibleBook to)
+        {
+            return;
+        }
+
+        var start = Math.Min(from.Number, to.Number);
+        var end = Math.Max(from.Number, to.Number);
+        var last = BibleCatalog.Books.Count;
+        RadioButton? match = null;
+        if (start == 1 && end == 39)
+        {
+            match = ScopeOld;
+        }
+        else if (start == 40 && end == last)
+        {
+            match = ScopeNew;
+        }
+        else if (start == 1 && end == last)
+        {
+            match = ScopeAll;
+        }
+
+        _adjustingScope = true;
+        ScopeOld.IsChecked = match == ScopeOld;
+        ScopeNew.IsChecked = match == ScopeNew;
+        ScopeAll.IsChecked = match == ScopeAll;
+        _adjustingScope = false;
     }
 
     private void AllVersions_OnClick(object sender, RoutedEventArgs e)
@@ -159,6 +302,8 @@ public partial class SearchView : UserControl
         if (ClearFirst.IsChecked == true)
         {
             ResultsPanel.Children.Clear();
+            _hits.Clear();
+            _anchorIndex = 0;
         }
 
         var showVersion = ShowVersion.IsChecked == true;
@@ -201,25 +346,127 @@ public partial class SearchView : UserControl
         StatusChanged?.Invoke(this, remaining <= 0
             ? $"Showing the first {HitLimit} verses."
             : $"{found} verses.");
+        VersionsSearched?.Invoke(this, selected.Select(info => info.Id).ToArray());
+    }
+
+    public IReadOnlyList<string> SelectedLines()
+    {
+        return _hits.Where(hit => hit.Selected).Select(hit => hit.Plain).ToList();
     }
 
     private TextBlock CreateHit(VerseEntry hit, string shortName, bool showVersion, IReadOnlyList<string> terms, double gap)
     {
+        var heading = VerseFormatter.Heading(hit, showBook: true, showVersion, showVersion ? shortName : null);
+        var row = new HitRow
+        {
+            Verse = hit,
+            Plain = heading + " " + hit.Text,
+        };
         var block = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 1, 0, gap),
-            Cursor = Cursors.Hand,
+            Padding = new Thickness(2, 0, 2, 0),
             FontFamily = _fontFamily,
             FontSize = _fontSize,
+            Tag = row,
+            Background = Brushes.Transparent,
         };
-        VerseFormatter.Fill(
-            block,
-            VerseFormatter.Heading(hit, showBook: true, showVersion, showVersion ? shortName : null),
-            hit.Text,
-            terms);
-        block.MouseLeftButtonUp += (_, _) => VerseChosen?.Invoke(this, hit);
+        row.Block = block;
+        VerseFormatter.Fill(block, heading, hit.Text, terms);
+        block.PreviewMouseLeftButtonDown += Hit_OnMouseDown;
+        _hits.Add(row);
         return block;
+    }
+
+    private void Hit_OnMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not TextBlock { Tag: HitRow row })
+        {
+            return;
+        }
+
+        var index = _hits.IndexOf(row);
+        if (index < 0)
+        {
+            return;
+        }
+
+        if (e.ClickCount >= 2)
+        {
+            VerseChosen?.Invoke(this, row.Verse);
+            e.Handled = true;
+            return;
+        }
+
+        var modifiers = Keyboard.Modifiers;
+        if ((modifiers & ModifierKeys.Shift) != 0)
+        {
+            SelectRange(_anchorIndex, index);
+        }
+        else if ((modifiers & ModifierKeys.Control) != 0)
+        {
+            if (!row.Selected)
+            {
+                row.Selected = true;
+            }
+
+            _anchorIndex = index;
+        }
+        else
+        {
+            foreach (var hit in _hits)
+            {
+                hit.Selected = false;
+            }
+
+            row.Selected = true;
+            _anchorIndex = index;
+        }
+
+        PaintSelection();
+        e.Handled = true;
+    }
+
+    private void SelectRange(int from, int to)
+    {
+        if (_hits.Count == 0)
+        {
+            return;
+        }
+
+        var start = Math.Clamp(Math.Min(from, to), 0, _hits.Count - 1);
+        var end = Math.Clamp(Math.Max(from, to), 0, _hits.Count - 1);
+        for (var i = start; i <= end; i++)
+        {
+            _hits[i].Selected = true;
+        }
+    }
+
+    private void PaintSelection()
+    {
+        foreach (var hit in _hits)
+        {
+            hit.Block.Background = hit.Selected ? SelectedBrush : Brushes.Transparent;
+        }
+    }
+
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private sealed class HitRow
+    {
+        public required VerseEntry Verse { get; init; }
+
+        public required string Plain { get; init; }
+
+        public TextBlock Block { get; set; } = null!;
+
+        public bool Selected { get; set; }
     }
 
     private List<string> ReadTerms()
