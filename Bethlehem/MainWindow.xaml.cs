@@ -718,7 +718,7 @@ public partial class MainWindow : Window, IBibleHost
         _passageOpen = true;
         PaneHost.Visibility = Visibility.Collapsed;
         PassagePanel.Visibility = Visibility.Visible;
-        Title = AppTitle + " - 성구보기";
+        Title = AppTitle + " - 장절로성구찾기";
         UpdateModeButtons();
     }
 
@@ -1022,6 +1022,11 @@ public partial class MainWindow : Window, IBibleHost
 
     private void Window_OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (TryMoveFocusedVerse(e))
+        {
+            return;
+        }
+
         if (Keyboard.Modifiers != ModifierKeys.Control)
         {
             return;
@@ -1046,5 +1051,91 @@ public partial class MainWindow : Window, IBibleHost
             Copy_OnClick(this, new RoutedEventArgs());
             e.Handled = true;
         }
+    }
+
+    private bool TryMoveFocusedVerse(KeyEventArgs e)
+    {
+        if (_searchOpen || _passageOpen || _panes.Count == 0 || IsEditingFocused())
+        {
+            return false;
+        }
+
+        var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        if (!ctrl && e.Key is Key.Left or Key.Right)
+        {
+            UsePaneUnderFocus();
+            MoveChapter(e.Key == Key.Right ? 1 : -1);
+            e.Handled = true;
+            return true;
+        }
+
+        if (e.Key is Key.PageDown or Key.PageUp)
+        {
+            UsePaneUnderFocus().MovePage(e.Key == Key.PageDown ? 1 : -1);
+            e.Handled = true;
+            return true;
+        }
+
+        if (ctrl || e.Key is not (Key.Up or Key.Down))
+        {
+            return false;
+        }
+
+        var extend = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        UsePaneUnderFocus().MoveVerse(e.Key == Key.Down ? 1 : -1, extend, snapToTop: false);
+        e.Handled = true;
+        return true;
+    }
+
+    private VersePane UsePaneUnderFocus()
+    {
+        var pane = PaneUnderFocus() ?? ActivePane();
+        if (!ReferenceEquals(_activePane, pane))
+        {
+            SetActivePane(pane);
+        }
+
+        return pane;
+    }
+
+    private static bool IsEditingFocused()
+    {
+        return Keyboard.FocusedElement is DependencyObject focused && IsInsideInput(focused);
+    }
+
+    private static VersePane? PaneUnderFocus()
+    {
+        if (Keyboard.FocusedElement is not DependencyObject focused)
+        {
+            return null;
+        }
+
+        for (DependencyObject? node = focused; node is not null; node = NextParent(node))
+        {
+            if (node is VersePane pane)
+            {
+                return pane;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsInsideInput(DependencyObject start)
+    {
+        for (DependencyObject? node = start; node is not null; node = NextParent(node))
+        {
+            if (node is TextBox or RichTextBox or ComboBox or ComboBoxItem or MenuItem or Menu)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static DependencyObject? NextParent(DependencyObject node)
+    {
+        return VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node);
     }
 }

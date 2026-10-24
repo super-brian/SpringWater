@@ -37,7 +37,7 @@
             </MenuItem>
             <MenuItem Header="편집(_E)">
                 <MenuItem Header="복사" InputGestureText="Ctrl+C" Click="Copy_OnClick" />
-                <MenuItem Header="성구보기" InputGestureText="Ctrl+G" Click="FocusGoto_OnClick" />
+                <MenuItem Header="장절로성구찾기" InputGestureText="Ctrl+G" Click="FocusGoto_OnClick" />
             </MenuItem>
             <MenuItem Header="보기(_V)">
                 <MenuItem x:Name="Panes1" Header="창 1개" IsCheckable="True" Tag="1" Click="PaneCount_OnClick" />
@@ -62,7 +62,7 @@
             <MenuItem Header="찾기(_S)">
                 <MenuItem Header="단어로성구찾기" InputGestureText="Ctrl+F" Click="Search_OnClick" />
                 <MenuItem x:Name="SearchVersionMenu" Header="단어로성구찾기 버전" />
-                <MenuItem x:Name="PassageVersionMenu" Header="성구보기 버전" />
+                <MenuItem x:Name="PassageVersionMenu" Header="장절로성구찾기 버전" />
                 <MenuItem Header="이전 장" Click="PrevChapter_OnClick" />
                 <MenuItem Header="다음 장" Click="NextChapter_OnClick" />
                 <MenuItem Header="이전 책" Click="PrevBook_OnClick" />
@@ -82,7 +82,7 @@
             <ToolBar>
                 <ToggleButton x:Name="ReaderModeButton" Style="{StaticResource ModeButton}" Content="성경보기" ToolTip="성경보기" Click="ShowReader_OnClick" IsChecked="True" />
                 <ToggleButton x:Name="SearchModeButton" Style="{StaticResource ModeButton}" Content="단어로성구찾기" ToolTip="단어로성구찾기" Click="Search_OnClick" />
-                <ToggleButton x:Name="PassageModeButton" Style="{StaticResource ModeButton}" Content="성구보기" ToolTip="성구보기" Click="PassageMode_OnClick" />
+                <ToggleButton x:Name="PassageModeButton" Style="{StaticResource ModeButton}" Content="장절로성구찾기" ToolTip="장절로성구찾기" Click="PassageMode_OnClick" />
                 <Separator />
                 <Button ToolTip="복사" Click="Copy_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE8C8;" FontSize="14" Padding="8,2" />
                 <Button ToolTip="글꼴 작게" Click="FontSmaller_OnClick" Content="A-" FontSize="13" Padding="6,2" FontWeight="SemiBold" />
