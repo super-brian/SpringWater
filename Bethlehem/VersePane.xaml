@@ -1,0 +1,43 @@
+<UserControl x:Class="Bethlehem.VersePane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#FFF3FDEE"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display"
+             TextOptions.TextRenderingMode="ClearType">
+    <DockPanel>
+        <Border x:Name="ColumnHeader"
+                DockPanel.Dock="Top"
+                Background="#FFE4F6E0"
+                Padding="6,4">
+            <DockPanel>
+                <TextBlock x:Name="LocationText"
+                           DockPanel.Dock="Right"
+                           Margin="8,0,0,0"
+                           VerticalAlignment="Center"
+                           Foreground="#FF3E3A32" />
+                <ComboBox x:Name="TranslationCombo"
+                          DisplayMemberPath="DisplayName"
+                          SelectionChanged="TranslationCombo_OnSelectionChanged" />
+            </DockPanel>
+        </Border>
+        <ListBox x:Name="VerseList"
+                 BorderThickness="0"
+                 Background="Transparent"
+                 HorizontalContentAlignment="Stretch"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.CanContentScroll="False"
+                 SelectionMode="Multiple"
+                 PreviewMouseDown="VerseList_OnPreviewMouseDown"
+                 PreviewMouseLeftButtonDown="VerseList_OnPreviewMouseLeftButtonDown">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Display}"
+                               TextWrapping="Wrap"
+                               Margin="2,1,2,1" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>
