@@ -1,0 +1,41 @@
+namespace Bethlehem;
+
+public sealed class HistoryEntry
+{
+    public int Book { get; set; }
+
+    public int Chapter { get; set; }
+
+    public int Verse { get; set; }
+}
+
+public sealed class AppSettings
+{
+    public int PaneCount { get; set; } = 4;
+
+    public bool LinkPanes { get; set; } = true;
+
+    public bool VerticalLayout { get; set; } = true;
+
+    public bool ShowVersionName { get; set; } = true;
+
+    public bool ShowBookName { get; set; } = true;
+
+    public bool BlankLine { get; set; }
+
+    public int Book { get; set; } = 1;
+
+    public int Chapter { get; set; } = 1;
+
+    public int Verse { get; set; } = 1;
+
+    public string FontName { get; set; } = "Malgun Gothic";
+
+    public double FontSize { get; set; } = 16;
+
+    public int Indent { get; set; } = 8;
+
+    public string[] PaneTranslations { get; set; } = ["kornkrv", "kordob", "engNASB", "engNLT"];
+
+    public List<HistoryEntry> History { get; set; } = [];
+}

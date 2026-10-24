@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+.DS_Store
+publish/
+
+# Local study / notes (not committed)
+log/

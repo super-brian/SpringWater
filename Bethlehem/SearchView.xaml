@@ -1,0 +1,45 @@
+<UserControl x:Class="Bethlehem.SearchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#FFF7F6E4"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True"
+             TextOptions.TextFormattingMode="Display"
+             TextOptions.TextRenderingMode="ClearType">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="6,4,6,4">
+            <DockPanel Margin="0,0,0,4">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="A" Width="28" Margin="2,0" ToolTip="모든 번역" Click="AllVersions_OnClick" />
+                    <Button Content="K" Width="28" Margin="2,0" ToolTip="한글 성경" Click="KoreanVersions_OnClick" />
+                    <Button Content="E" Width="28" Margin="2,0" ToolTip="영문 성경" Click="EnglishVersions_OnClick" />
+                    <Button Content="U" Width="28" Margin="2,0" ToolTip="선택 해제" Click="ClearVersions_OnClick" />
+                </StackPanel>
+                <WrapPanel x:Name="VersionPanel" />
+            </DockPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        MinWidth="64"
+                        Margin="8,0,0,0"
+                        Content="찾기"
+                        Click="Search_OnClick" />
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBox x:Name="Word1" Width="140" Margin="0,0,4,2" VerticalContentAlignment="Center" KeyDown="Word_OnKeyDown" />
+                    <TextBox x:Name="Word2" Width="120" Margin="0,0,4,2" VerticalContentAlignment="Center" KeyDown="Word_OnKeyDown" />
+                    <TextBox x:Name="Word3" Width="120" Margin="0,0,8,2" VerticalContentAlignment="Center" KeyDown="Word_OnKeyDown" />
+                    <ComboBox x:Name="FromBook" Width="72" Margin="0,0,4,2" DisplayMemberPath="Abbr" />
+                    <TextBlock Text="-" Margin="0,0,4,2" VerticalAlignment="Center" />
+                    <ComboBox x:Name="ToBook" Width="72" Margin="0,0,8,2" DisplayMemberPath="Abbr" />
+                    <RadioButton x:Name="ModeAnd" Content="AND" Margin="0,0,6,2" IsChecked="True" VerticalAlignment="Center" GroupName="SearchMode" />
+                    <RadioButton x:Name="ModeOr" Content="OR" Margin="0,0,8,2" VerticalAlignment="Center" GroupName="SearchMode" />
+                    <CheckBox x:Name="ShowVersion" Content="판" Margin="0,0,6,2" IsChecked="True" VerticalAlignment="Center" ToolTip="번역판명" />
+                    <CheckBox x:Name="ClearFirst" Content="지움" Margin="0,0,6,2" IsChecked="True" VerticalAlignment="Center" ToolTip="찾기 전에 결과를 지움" />
+                    <CheckBox x:Name="BlankLine" Content="줄" Margin="0,0,4,2" VerticalAlignment="Center" ToolTip="절 사이 빈 줄" />
+                </WrapPanel>
+            </DockPanel>
+        </StackPanel>
+        <ScrollViewer x:Name="ResultScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="ResultsPanel" Margin="8,4,8,8" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
