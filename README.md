@@ -16,7 +16,7 @@
 
 보기 메뉴에서는 창 개수(1-4), 창 연동, 세로 배치, 번역판명, 책명, 절 사이 빈 줄, 글꼴(Malgun Gothic, Gulim, Batang)을 바꿉니다. A-와 A+는 글자 크기를 바꿉니다.
 
-![성경보기. 로마서 2장을 네 번역으로 연 화면](docs/reader.png)
+![성경보기. 마태복음 1장을 네 번역으로 연 화면](docs/reader.png)
 
 ### 단어로성구찾기
 
@@ -24,13 +24,13 @@
 
 찾을 번역을 체크합니다. A는 모두, K는 한글, E는 영어, U는 선택을 해제합니다. `버전 기록`에는 예전에 체크했던 번역 묶음이 남습니다. 찾은 낱말은 색으로 표시됩니다. 결과를 클릭하면 그 절이 성경보기에서 열립니다. 찾기는 3,000절에서 멈춥니다. Ctrl+C는 선택한 결과를 복사합니다.
 
-![단어로성구찾기. 한글 낱말 세 개를 찾은 화면](docs/word-search.png)
+![단어로성구찾기. 나라, 의, 마를 찾은 화면](docs/word-search.png)
 
 ### 장절로성구찾기
 
 `장절로성구찾기`(Ctrl+G)는 한 본문을 체크한 번역마다 이어서 보여 줍니다. 성경절을 입력하고 Enter 또는 이동을 누릅니다. 절을 두 번 클릭하면 성경보기에서 그 절이 열립니다. `입력예`에 입력할 수 있는 형식이 있습니다. 한 본문은 1,200절에서 멈춥니다.
 
-![장절로성구찾기. 창세기 1장 1-10절](docs/passage.png)
+![장절로성구찾기. 마태복음 5장 3-8절](docs/passage.png)
 
 대괄호는 있어도 되고 없어도 됩니다.
 
@@ -71,7 +71,7 @@ The Old Testament and New Testament have separate book lists. Chapter, previous,
 
 View menu: pane count (1-4), link panes, vertical layout, translation name, book name, blank line between verses, and font (Malgun Gothic, Gulim, or Batang). A- and A+ change the size.
 
-![Bible reader, four translations of Romans 2](docs/reader.png)
+![Bible reader, four translations of Matthew 1](docs/reader.png)
 
 ### Word search
 
@@ -79,13 +79,13 @@ View menu: pane count (1-4), link panes, vertical layout, translation name, book
 
 Check the translations to search. A selects all, K Korean, E English, and U clears them. `버전 기록` keeps earlier sets of checked translations. Matching words are highlighted. Click a hit to open that verse in the reader. The search stops after 3,000 verses. Ctrl+C copies the selected hits.
 
-![Word search for three Korean words](docs/word-search.png)
+![Word search for 나라, 의, and 마](docs/word-search.png)
 
 ### Passage lookup
 
 `장절로성구찾기` (Ctrl+G) shows one passage in the checked translations, stacked. Type a reference and press Enter or 이동. Double-click a verse to open it in the reader. `입력예` lists the accepted forms. A passage stops after 1,200 verses.
 
-![Passage lookup for Genesis 1:1-10](docs/passage.png)
+![Passage lookup for Matthew 5:3-8](docs/passage.png)
 
 Accepted references, with or without brackets:
 
