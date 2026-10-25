@@ -1,6 +1,0 @@
-베들레헴 성경데이터 목록
-1) 개역한글판(korHRV), 개역개정판(korNKRV), 새번역(korNRSV), 공동번역개정판(korNKCB), 개역개정 국한문(kchNRKV), 개역한글판 국한문(kchHRV)
-2) 바른성경(korKTV), 바른성경국한문(kchKTV), 가톨릭성경(korCath), 우리말성경(korDOB), 쉬운성경(korEASY)
-3) 킹제임스흠정역(korHKJV), 한글킹제임스(korKKJV), 현대인의 성경(korKLB), 현대어성경(korTKV)
-4) ESV, GNT, HCSB, KJV, MSG, ISV
-5) NASB, NIV, NKJV, NLT, NRSV, TNIV

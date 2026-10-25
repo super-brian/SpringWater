@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Bethlehem;
@@ -17,17 +19,27 @@ public partial class VersePane : UserControl
         Color.FromRgb(0xFE, 0xEF, 0xFC),
     ];
 
+    private static readonly SolidColorBrush CurrentHeaderBrush = Freeze(Color.FromRgb(255, 239, 176));
+
     private readonly List<VerseRow> _rows = [];
+    private VerseRow? _currentRow;
+    private int _pulseVersion;
     private VerseEntry? _current;
     private int _anchorIndex;
     private int _suspendScroll;
+    private bool _allowBringIntoView;
     private int _scrollHookTries;
     private bool _scrollHooked;
     private bool _suppress;
+    private bool _blankLine;
+    private SolidColorBrush _columnBrush = Freeze(PaneColors[0]);
 
     public VersePane()
     {
         InitializeComponent();
+        VerseList.SelectionChanged += (_, _) => MarkGrouped();
+        VerseList.PreviewMouseWheel += VerseList_OnPreviewMouseWheel;
+        VerseList.RequestBringIntoView += VerseList_OnRequestBringIntoView;
         Loaded += (_, _) => HookScroll();
     }
 
@@ -54,6 +66,8 @@ public partial class VersePane : UserControl
     public string SelectedShortName =>
         TranslationCombo.SelectedItem is TranslationInfo info ? info.ShortName : string.Empty;
 
+    public bool HasSelection => VerseList.SelectedItems.Count > 0;
+
     public VerseEntry? SelectedVerse => _current;
 
     public IReadOnlyList<VerseEntry> SelectedVerses =>
@@ -64,12 +78,11 @@ public partial class VersePane : UserControl
     public void SetColumnAppearance(int index, bool verticalSplit, bool showDivider)
     {
         var color = PaneColors[index % PaneColors.Length];
-        Background = Freeze(color);
-        ColumnHeader.Background = Freeze(Darken(color, 0.08));
+        _columnBrush = Freeze(color);
+        Background = _columnBrush;
+        ColumnHeader.Background = _columnBrush;
         BorderBrush = Freeze(Color.FromArgb(48, 60, 60, 60));
-        BorderThickness = showDivider
-            ? verticalSplit ? new Thickness(0, 0, 1, 0) : new Thickness(0, 0, 0, 1)
-            : new Thickness(0);
+        BorderThickness = new Thickness(0, 1, verticalSplit && showDivider ? 1 : 0, 1);
     }
 
     public void BindTranslations(IReadOnlyList<TranslationInfo> translations, string? selectedId)
@@ -91,13 +104,18 @@ public partial class VersePane : UserControl
         LocationText.Text = info is null ? string.Empty : $"{info.Abbr} {chapter}";
     }
 
+    public void SetColumnActive(bool active)
+    {
+        ColumnHeader.Background = active ? CurrentHeaderBrush : _columnBrush;
+    }
+
     public void ApplyStyle(AppSettings settings)
     {
+        _blankLine = settings.BlankLine;
         VerseList.FontFamily = new FontFamily(settings.FontName);
         VerseList.FontSize = settings.FontSize;
         VerseList.Padding = new Thickness(settings.Indent, 4, 8, 4);
-        var style = new Style(typeof(ListBoxItem));
-        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        var style = new Style(typeof(ListBoxItem), (Style)FindResource("VerseItem"));
         style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, settings.BlankLine ? 10 : 0)));
         VerseList.ItemContainerStyle = style;
     }
@@ -121,22 +139,21 @@ public partial class VersePane : UserControl
             ?? _rows.LastOrDefault();
         if (match?.Entry is not { } entry)
         {
-            _current = null;
+            SetCurrentRow(null);
             _anchorIndex = 0;
             Dispatcher.BeginInvoke(ReleaseScrollSuspend, DispatcherPriority.Background);
             return;
         }
 
         Verse = entry.Verse;
-        _current = entry;
-        _anchorIndex = _rows.IndexOf(match);
         VerseList.SelectedItems.Clear();
-        VerseList.SelectedItems.Add(match);
+        SetCurrentRow(match);
+        _anchorIndex = _rows.IndexOf(match);
         Dispatcher.BeginInvoke(() =>
         {
             try
             {
-                VerseList.ScrollIntoView(match);
+                EnsureRowFullyVisible(match);
             }
             finally
             {
@@ -149,33 +166,11 @@ public partial class VersePane : UserControl
     {
         _suspendScroll++;
         _rows.Clear();
-        _current = null;
+        SetCurrentRow(null);
         _anchorIndex = 0;
         VerseList.ItemsSource = null;
         VerseList.ItemsSource = new[] { new VerseRow(null, message) };
         Dispatcher.BeginInvoke(ReleaseScrollSuspend, DispatcherPriority.Background);
-    }
-
-    public void AlignTopVerse(int verse)
-    {
-        var row = RowForVerse(verse);
-        if (row is null || IsRowAtTop(row))
-        {
-            return;
-        }
-
-        _suspendScroll++;
-        Dispatcher.BeginInvoke(() =>
-        {
-            try
-            {
-                SnapRowToTop(row);
-            }
-            finally
-            {
-                ReleaseScrollSuspend();
-            }
-        }, DispatcherPriority.ContextIdle);
     }
 
     private void TranslationCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -188,7 +183,7 @@ public partial class VersePane : UserControl
         TranslationChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void VerseList_OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    private void Pane_OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         Activated?.Invoke(this, EventArgs.Empty);
     }
@@ -234,7 +229,7 @@ public partial class VersePane : UserControl
         }
 
         Verse = row.Entry.Verse;
-        _current = row.Entry;
+        SetCurrentRow(row);
         FocusRow(row);
         VerseSelected?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
@@ -272,11 +267,11 @@ public partial class VersePane : UserControl
         MoveVerse(next - index, extendRange: false, snapToTop: true);
     }
 
-    public void MoveVerse(int delta, bool extendRange, bool snapToTop)
+    public bool MoveVerse(int delta, bool extendRange, bool snapToTop)
     {
         if (delta == 0 || _rows.Count == 0)
         {
-            return;
+            return false;
         }
 
         var index = IndexOfVerse(Verse);
@@ -285,15 +280,15 @@ public partial class VersePane : UserControl
             index = Math.Clamp(_anchorIndex, 0, _rows.Count - 1);
         }
 
-        if (_rows[index].Entry is null)
+        if (index < 0 || _rows[index].Entry is null)
         {
-            return;
+            return false;
         }
 
         var next = index + delta;
         if (next < 0 || next >= _rows.Count || _rows[next].Entry is not { } entry)
         {
-            return;
+            return false;
         }
 
         var row = _rows[next];
@@ -301,28 +296,68 @@ public partial class VersePane : UserControl
         {
             AddRange(_anchorIndex, next);
         }
-        else
-        {
-            VerseList.SelectedItems.Clear();
-            VerseList.SelectedItems.Add(row);
-            _anchorIndex = next;
-        }
 
         Verse = entry.Verse;
-        _current = entry;
+        SetCurrentRow(row);
         if (snapToTop)
         {
-            VerseList.ScrollIntoView(row);
+            ScrollRowIntoView(row);
             VerseList.UpdateLayout();
             SnapRowToTop(row);
         }
         else
         {
-            VerseList.ScrollIntoView(row);
+            EnsureRowFullyVisible(row);
         }
 
         FocusRow(row);
         VerseSelected?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    public void PulseCurrentVerse()
+    {
+        if (_currentRow is null)
+        {
+            return;
+        }
+
+        if (VerseList.ItemContainerGenerator.ContainerFromItem(_currentRow) is not ListBoxItem item)
+        {
+            ScrollRowIntoView(_currentRow);
+            VerseList.UpdateLayout();
+            if (VerseList.ItemContainerGenerator.ContainerFromItem(_currentRow) is not ListBoxItem generated)
+            {
+                return;
+            }
+
+            item = generated;
+        }
+
+        if (item.Template.FindName("RowFill", item) is not Border fill)
+        {
+            return;
+        }
+
+        var grouped = _currentRow.IsGrouped;
+        var from = grouped ? Color.FromRgb(122, 58, 150) : Color.FromRgb(196, 138, 0);
+        var to = grouped ? Color.FromRgb(232, 210, 246) : Color.FromRgb(255, 239, 176);
+        var brush = new SolidColorBrush(from);
+        fill.Background = brush;
+        var version = ++_pulseVersion;
+        var animation = new ColorAnimation(from, to, TimeSpan.FromMilliseconds(420))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop,
+        };
+        animation.Completed += (_, _) =>
+        {
+            if (version == _pulseVersion)
+            {
+                fill.ClearValue(Border.BackgroundProperty);
+            }
+        };
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, animation);
     }
 
     private int VisibleVerseCount()
@@ -374,11 +409,25 @@ public partial class VersePane : UserControl
         return -1;
     }
 
+    public void FocusCurrentVerse()
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_currentRow is null)
+            {
+                VerseList.Focus();
+                return;
+            }
+
+            FocusRow(_currentRow);
+        }, DispatcherPriority.ContextIdle);
+    }
+
     private void FocusRow(VerseRow row)
     {
         if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
         {
-            VerseList.ScrollIntoView(row);
+            ScrollRowIntoView(row);
             VerseList.UpdateLayout();
             item = VerseList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
         }
@@ -427,6 +476,160 @@ public partial class VersePane : UserControl
         };
     }
 
+    private void VerseList_OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled || FindScrollViewer(VerseList) is not ScrollViewer viewer)
+        {
+            return;
+        }
+
+        var lines = SystemParameters.WheelScrollLines;
+        if (lines == 0 || e.Delta == 0)
+        {
+            return;
+        }
+
+        var notches = e.Delta / 120.0;
+        var distance = lines < 0
+            ? notches * viewer.ViewportHeight
+            : notches * lines * Math.Max(16, VerseList.FontSize);
+        var target = viewer.VerticalOffset - distance;
+        var max = Math.Max(0, viewer.ExtentHeight - viewer.ViewportHeight);
+        target = Math.Clamp(target, 0, max);
+        e.Handled = true;
+        if (Math.Abs(viewer.VerticalOffset - target) < 0.5)
+        {
+            return;
+        }
+
+        _suspendScroll++;
+        viewer.ScrollToVerticalOffset(target);
+        Dispatcher.BeginInvoke(() =>
+        {
+            try
+            {
+                if (Math.Abs(viewer.VerticalOffset - target) > 0.5)
+                {
+                    viewer.ScrollToVerticalOffset(target);
+                }
+            }
+            finally
+            {
+                ReleaseScrollSuspend();
+                if (TopVerseNumber() is int verse)
+                {
+                    TopVerseChanged?.Invoke(this, verse);
+                }
+            }
+        }, DispatcherPriority.ContextIdle);
+    }
+
+    private void VerseList_OnRequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        if (!_allowBringIntoView)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void EnsureRowFullyVisible(VerseRow row)
+    {
+        RevealRow(row);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (ReferenceEquals(_currentRow, row))
+            {
+                RevealRow(row);
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void RevealRow(VerseRow row)
+    {
+        if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
+        {
+            ScrollRowIntoView(row);
+            VerseList.UpdateLayout();
+            item = VerseList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+        }
+
+        if (item is null
+            || FindScrollViewer(VerseList) is not ScrollViewer viewer
+            || !TryOffsetInViewer(item, viewer, out var y)
+            || !TryVisibleBand(viewer, out var top, out var bottom))
+        {
+            return;
+        }
+
+        var height = item.ActualHeight;
+        if (height <= 0 || bottom - top <= 1)
+        {
+            return;
+        }
+
+        double delta;
+        if (height >= bottom - top || y < top)
+        {
+            delta = y - top;
+        }
+        else if (y + height > bottom)
+        {
+            delta = y + height - bottom;
+        }
+        else
+        {
+            return;
+        }
+
+        if (Math.Abs(delta) < 0.5)
+        {
+            return;
+        }
+
+        viewer.ScrollToVerticalOffset(Math.Max(0, viewer.VerticalOffset + delta));
+    }
+
+    private static bool TryVisibleBand(ScrollViewer viewer, out double top, out double bottom)
+    {
+        const double edge = 2;
+        if (FindPresenter(viewer) is ScrollContentPresenter presenter
+            && presenter.ActualHeight > 1
+            && TryOffsetInViewer(presenter, viewer, out var origin))
+        {
+            top = origin + edge;
+            bottom = origin + presenter.ActualHeight - edge;
+            return bottom > top;
+        }
+
+        top = viewer.Padding.Top + edge;
+        bottom = viewer.Padding.Top + viewer.ViewportHeight - edge;
+        return bottom > top;
+    }
+
+    private void ScrollRowIntoView(VerseRow row)
+    {
+        _allowBringIntoView = true;
+        try
+        {
+            VerseList.ScrollIntoView(row);
+            VerseList.UpdateLayout();
+            if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item
+                || FindScrollViewer(VerseList) is not ScrollViewer viewer
+                || !TryOffsetInViewer(item, viewer, out var y)
+                || y >= 2
+                || viewer.VerticalOffset <= 0)
+            {
+                return;
+            }
+
+            viewer.ScrollToVerticalOffset(Math.Max(0, viewer.VerticalOffset - (2 - y)));
+        }
+        finally
+        {
+            _allowBringIntoView = false;
+        }
+    }
+
     private void ReleaseScrollSuspend()
     {
         if (_suspendScroll > 0)
@@ -472,7 +675,7 @@ public partial class VersePane : UserControl
     {
         if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
         {
-            VerseList.ScrollIntoView(row);
+            ScrollRowIntoView(row);
             VerseList.UpdateLayout();
             if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem realized)
             {
@@ -495,45 +698,6 @@ public partial class VersePane : UserControl
         viewer.ScrollToVerticalOffset(viewer.VerticalOffset + y);
     }
 
-    private bool IsRowAtTop(VerseRow row)
-    {
-        if (FindScrollViewer(VerseList) is not ScrollViewer viewer)
-        {
-            return false;
-        }
-
-        if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
-        {
-            return false;
-        }
-
-        return TryOffsetInViewer(item, viewer, out var y) && Math.Abs(y) < 1.5;
-    }
-
-    private VerseRow? RowForVerse(int verse)
-    {
-        VerseRow? floor = null;
-        foreach (var row in _rows)
-        {
-            if (row.Entry is null)
-            {
-                continue;
-            }
-
-            if (row.Entry.Verse == verse)
-            {
-                return row;
-            }
-
-            if (row.Entry.Verse < verse)
-            {
-                floor = row;
-            }
-        }
-
-        return floor ?? _rows.FirstOrDefault(row => row.Entry is not null);
-    }
-
     private static bool TryOffsetInViewer(Visual item, Visual viewer, out double y)
     {
         try
@@ -546,6 +710,26 @@ public partial class VersePane : UserControl
             y = 0;
             return false;
         }
+    }
+
+    private static ScrollContentPresenter? FindPresenter(DependencyObject root)
+    {
+        if (root is ScrollContentPresenter presenter)
+        {
+            return presenter;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var found = FindPresenter(VisualTreeHelper.GetChild(root, i));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static ScrollViewer? FindScrollViewer(DependencyObject root)
@@ -594,6 +778,88 @@ public partial class VersePane : UserControl
         }
     }
 
+    public void ClearSelection()
+    {
+        if (VerseList.SelectedItems.Count == 0)
+        {
+            return;
+        }
+
+        VerseList.SelectedItems.Clear();
+        MarkGrouped();
+    }
+
+    public void MatchCurrentVerse(int verse)
+    {
+        VerseRow? row = null;
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Entry?.Verse == verse)
+            {
+                row = _rows[i];
+                break;
+            }
+        }
+
+        if (row is null)
+        {
+            return;
+        }
+
+        ClearSelection();
+        Verse = verse;
+        SetCurrentRow(row);
+        EnsureRowFullyVisible(row);
+    }
+
+    private void SetCurrentRow(VerseRow? row)
+    {
+        if (!ReferenceEquals(_currentRow, row) && _currentRow is not null)
+        {
+            _currentRow.IsCurrent = false;
+            _currentRow.IsGrouped = false;
+        }
+
+        _currentRow = row;
+        _current = row?.Entry;
+        if (row is not null)
+        {
+            row.IsCurrent = true;
+        }
+
+        MarkGrouped();
+    }
+
+    private void MarkGrouped()
+    {
+        if (_currentRow is not null)
+        {
+            _currentRow.IsGrouped = VerseList.SelectedItems.Contains(_currentRow);
+        }
+
+        RefreshJoins();
+    }
+
+    private void RefreshJoins()
+    {
+        var chosen = new HashSet<VerseRow>();
+        foreach (var item in VerseList.SelectedItems)
+        {
+            if (item is VerseRow selected && selected.Entry is not null)
+            {
+                chosen.Add(selected);
+            }
+        }
+
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            var row = _rows[i];
+            var selected = chosen.Contains(row);
+            row.JoinAbove = selected && !_blankLine && i > 0 && chosen.Contains(_rows[i - 1]);
+            row.JoinBelow = selected && !_blankLine && i + 1 < _rows.Count && chosen.Contains(_rows[i + 1]);
+        }
+    }
+
     private static SolidColorBrush Freeze(Color color)
     {
         var brush = new SolidColorBrush(color);
@@ -601,16 +867,76 @@ public partial class VersePane : UserControl
         return brush;
     }
 
-    private static Color Darken(Color color, double amount)
+    private sealed class VerseRow : INotifyPropertyChanged
     {
-        static byte Mix(byte channel, double amount) => (byte)Math.Round(channel * (1 - amount));
-        return Color.FromRgb(Mix(color.R, amount), Mix(color.G, amount), Mix(color.B, amount));
-    }
+        private bool _isCurrent;
+        private bool _isGrouped;
+        private bool _joinAbove;
+        private bool _joinBelow;
 
-    private sealed class VerseRow(VerseEntry? entry, string display)
-    {
-        public VerseEntry? Entry { get; } = entry;
+        public VerseRow(VerseEntry? entry, string display)
+        {
+            Entry = entry;
+            Display = display;
+        }
 
-        public string Display { get; } = display;
+        public VerseEntry? Entry { get; }
+
+        public string Display { get; }
+
+        public bool IsCurrent
+        {
+            get => _isCurrent;
+            set
+            {
+                if (_isCurrent == value)
+                {
+                    return;
+                }
+
+                _isCurrent = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCurrent)));
+            }
+        }
+
+        public bool IsGrouped
+        {
+            get => _isGrouped;
+            set
+            {
+                if (_isGrouped == value)
+                {
+                    return;
+                }
+
+                _isGrouped = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsGrouped)));
+            }
+        }
+
+        public bool JoinAbove
+        {
+            get => _joinAbove;
+            set => SetFlag(ref _joinAbove, value, nameof(JoinAbove));
+        }
+
+        public bool JoinBelow
+        {
+            get => _joinBelow;
+            set => SetFlag(ref _joinBelow, value, nameof(JoinBelow));
+        }
+
+        private void SetFlag(ref bool field, bool value, string name)
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 }

@@ -1,5 +1,14 @@
 namespace Bethlehem;
 
+public sealed class HistoryColumn
+{
+    public int Book { get; set; }
+
+    public int Chapter { get; set; }
+
+    public int Verse { get; set; }
+}
+
 public sealed class HistoryEntry
 {
     public int Book { get; set; }
@@ -7,6 +16,10 @@ public sealed class HistoryEntry
     public int Chapter { get; set; }
 
     public int Verse { get; set; }
+
+    public DateTime? Started { get; set; }
+
+    public List<HistoryColumn> Columns { get; set; } = [];
 }
 
 public sealed class AppSettings
@@ -42,4 +55,14 @@ public sealed class AppSettings
     public List<string[]> PassageVersionSets { get; set; } = [];
 
     public List<string[]> SearchVersionSets { get; set; } = [];
+
+    public double? WindowLeft { get; set; }
+
+    public double? WindowTop { get; set; }
+
+    public double? WindowWidth { get; set; }
+
+    public double? WindowHeight { get; set; }
+
+    public bool WindowMaximized { get; set; }
 }
