@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public static class DataLocator
 {

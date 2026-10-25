@@ -2,7 +2,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public sealed class TranslationBible
 {

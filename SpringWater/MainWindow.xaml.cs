@@ -7,7 +7,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public partial class MainWindow : Window, IBibleHost
 {
@@ -18,7 +18,7 @@ public partial class MainWindow : Window, IBibleHost
         get
         {
             var version = Assembly.GetExecutingAssembly().GetName().Version;
-            return version is null ? "Bethlehem" : "Bethlehem " + version.ToString(3);
+            return version is null ? "샘물" : "샘물 " + version.ToString(3);
         }
     }
 
@@ -37,7 +37,7 @@ public partial class MainWindow : Window, IBibleHost
         _settings = SettingsStore.Load();
         NormalizeHistory(_settings);
         InitializeComponent();
-        Title = AppTitle;
+        SetModeTitle();
         SearchPanel.StatusChanged += (_, text) => StatusText.Text = text;
         SearchPanel.VerseChosen += (_, verse) =>
         {
@@ -153,7 +153,7 @@ public partial class MainWindow : Window, IBibleHost
             SettingsStore.Save(_settings);
         }
 
-        Title = $"{AppTitle} - {info.Abbr} {chapter}";
+        SetModeTitle();
         var active = ActivePane();
         StatusText.Text = $"{info.Korean} {chapter}:{verse}  {active.SelectedTranslationName}";
     }
@@ -346,7 +346,7 @@ public partial class MainWindow : Window, IBibleHost
         _settings.Chapter = pane.Chapter;
         _settings.Verse = pane.Verse;
         SyncToolbar(book, pane.Chapter);
-        Title = $"{AppTitle} - {book.Abbr} {pane.Chapter}";
+        SetModeTitle();
     }
 
     private IEnumerable<VersePane> TargetPanes()
@@ -536,7 +536,7 @@ public partial class MainWindow : Window, IBibleHost
         if (info is not null)
         {
             SyncToolbar(info, shown.Chapter);
-            Title = $"{AppTitle} - {info.Abbr} {shown.Chapter}";
+            SetModeTitle();
             StatusText.Text = $"{info.Korean} {shown.Chapter}:{shown.Verse}  {shown.SelectedTranslationName}";
         }
 
@@ -1004,7 +1004,7 @@ public partial class MainWindow : Window, IBibleHost
         _passageOpen = true;
         PaneHost.Visibility = Visibility.Collapsed;
         PassagePanel.Visibility = Visibility.Visible;
-        Title = AppTitle + " - 장절로성구찾기";
+        SetModeTitle();
         UpdateModeButtons();
     }
 
@@ -1207,7 +1207,7 @@ public partial class MainWindow : Window, IBibleHost
         _searchOpen = true;
         PaneHost.Visibility = Visibility.Collapsed;
         SearchPanel.Visibility = Visibility.Visible;
-        Title = AppTitle + " - 단어로성구찾기";
+        SetModeTitle();
         UpdateModeButtons();
         SearchPanel.FocusFirstWord();
     }
@@ -1230,7 +1230,14 @@ public partial class MainWindow : Window, IBibleHost
             SyncToolbarFromActivePane();
         }
 
+        SetModeTitle();
         UpdateModeButtons();
+    }
+
+    private void SetModeTitle()
+    {
+        var mode = _passageOpen ? "장절로성구찾기" : _searchOpen ? "단어로성구찾기" : "성경보기";
+        Title = AppTitle + " - " + mode;
     }
 
     private void UpdateModeButtons()
@@ -1282,7 +1289,7 @@ public partial class MainWindow : Window, IBibleHost
         var folder = DataLocator.FindBibleFolder();
         if (folder is null)
         {
-            MessageBox.Show(this, "No .bdf files were found next to the program.", "Bethlehem");
+            MessageBox.Show(this, "No .bdf files were found next to the program.", "샘물");
             return;
         }
 
@@ -1352,7 +1359,7 @@ public partial class MainWindow : Window, IBibleHost
             return;
         }
 
-        var caption = foreground ? ColorRef(255, 239, 176) : ColorRef(188, 188, 188);
+        var caption = foreground ? ColorRef(255, 255, 255) : ColorRef(188, 188, 188);
         var text = foreground ? ColorRef(48, 32, 0) : ColorRef(90, 90, 90);
         DwmSetWindowAttribute(hwnd, CaptionColor, ref caption, 4);
         DwmSetWindowAttribute(hwnd, TextColor, ref text, 4);

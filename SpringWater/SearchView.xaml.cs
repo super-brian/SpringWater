@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public partial class SearchView : UserControl
 {

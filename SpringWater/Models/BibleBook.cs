@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public sealed record BibleBook(
     int Number,

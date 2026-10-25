@@ -1,7 +1,7 @@
-<Application x:Class="Bethlehem.App"
+<Application x:Class="SpringWater.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Bethlehem"
+             xmlns:local="clr-namespace:SpringWater"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
          

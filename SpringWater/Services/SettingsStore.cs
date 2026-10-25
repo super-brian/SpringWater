@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public static class SettingsStore
 {
@@ -12,18 +12,24 @@ public static class SettingsStore
     };
 
     public static string FilePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SpringWater", "settings.json");
+
+    private static string PreviousFilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bethlehem", "settings.json");
 
     public static AppSettings Load()
     {
         try
         {
-            if (!File.Exists(FilePath))
+            var path = File.Exists(FilePath) ? FilePath
+                : File.Exists(PreviousFilePath) ? PreviousFilePath
+                : null;
+            if (path is null)
             {
                 return new AppSettings();
             }
 
-            var json = File.ReadAllText(FilePath);
+            var json = File.ReadAllText(path);
             return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
         }
         catch

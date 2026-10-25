@@ -1,4 +1,4 @@
-namespace Bethlehem;
+namespace SpringWater;
 
 public sealed class VerseEntry
 {

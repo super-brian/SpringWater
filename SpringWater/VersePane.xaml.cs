@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public partial class VersePane : UserControl
 {
@@ -425,7 +425,8 @@ public partial class VersePane : UserControl
 
     private void FocusRow(VerseRow row)
     {
-        if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
+        var item = VerseList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+        if (item is null)
         {
             ScrollRowIntoView(row);
             VerseList.UpdateLayout();
@@ -546,7 +547,8 @@ public partial class VersePane : UserControl
 
     private void RevealRow(VerseRow row)
     {
-        if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
+        var item = VerseList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+        if (item is null)
         {
             ScrollRowIntoView(row);
             VerseList.UpdateLayout();

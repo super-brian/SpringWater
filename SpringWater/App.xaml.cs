@@ -1,7 +1,7 @@
 using System.Text;
 using System.Windows;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public partial class App : Application
 {
