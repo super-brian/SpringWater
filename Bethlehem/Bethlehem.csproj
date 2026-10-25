@@ -11,7 +11,7 @@
     <AssemblyName>Bethlehem</AssemblyName>
     <ApplicationTitle>Bethlehem</ApplicationTitle>
     <Product>Bethlehem</Product>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Description>WPF rebuild of the BethlehemOld Bible reader</Description>
     <ApplicationIcon>Resources\Bethlehem.ico</ApplicationIcon>
   </PropertyGroup>
