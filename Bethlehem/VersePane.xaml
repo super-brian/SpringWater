@@ -98,9 +98,7 @@
     <DockPanel>
         <Border x:Name="ColumnHeader"
                 DockPanel.Dock="Top"
-                Background="#FFE4F6E0"
-                BorderBrush="Transparent"
-                BorderThickness="3"
+                Background="#FFF3FDEE"
                 Padding="8,6"
                 SnapsToDevicePixels="True">
             <DockPanel>

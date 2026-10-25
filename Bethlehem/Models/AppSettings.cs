@@ -1,5 +1,14 @@
 namespace Bethlehem;
 
+public sealed class HistoryColumn
+{
+    public int Book { get; set; }
+
+    public int Chapter { get; set; }
+
+    public int Verse { get; set; }
+}
+
 public sealed class HistoryEntry
 {
     public int Book { get; set; }
@@ -7,6 +16,10 @@ public sealed class HistoryEntry
     public int Chapter { get; set; }
 
     public int Verse { get; set; }
+
+    public DateTime? Started { get; set; }
+
+    public List<HistoryColumn> Columns { get; set; } = [];
 }
 
 public sealed class AppSettings

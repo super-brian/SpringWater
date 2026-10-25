@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace Bethlehem;
@@ -34,6 +35,7 @@ public partial class MainWindow : Window, IBibleHost
     public MainWindow()
     {
         _settings = SettingsStore.Load();
+        NormalizeHistory(_settings);
         InitializeComponent();
         Title = AppTitle;
         SearchPanel.StatusChanged += (_, text) => StatusText.Text = text;
@@ -72,7 +74,12 @@ public partial class MainWindow : Window, IBibleHost
         ApplyMenuFromSettings();
         RebuildHistoryMenu();
         RebuildPanes(load: false);
-        NavigateTo(_settings.Book, _settings.Chapter, _settings.Verse, recordHistory: false);
+        if (!OpenSavedColumns())
+        {
+            NavigateTo(_settings.Book, _settings.Chapter, _settings.Verse, recordHistory: false);
+        }
+
+        RebuildHistoryMenu();
         StatusText.Text = _translations.Count == 0
             ? "No .bdf files were found next to the program."
             : $"Loaded {_translations.Count} translations from {folder}";
@@ -142,7 +149,8 @@ public partial class MainWindow : Window, IBibleHost
         ReloadPanes();
         if (recordHistory)
         {
-            PushHistory(book, chapter, verse);
+            PushHistory();
+            SettingsStore.Save(_settings);
         }
 
         Title = $"{AppTitle} - {info.Abbr} {chapter}";
@@ -432,38 +440,257 @@ public partial class MainWindow : Window, IBibleHost
         return _translations.Count == 0 ? null : _translations[Math.Min(index, _translations.Count - 1)].Id;
     }
 
-    private void PushHistory(int book, int chapter, int verse)
+    private void PushHistory()
     {
-        _settings.History.RemoveAll(item => item.Book == book && item.Chapter == chapter && item.Verse == verse);
-        _settings.History.Insert(0, new HistoryEntry { Book = book, Chapter = chapter, Verse = verse });
-        if (_settings.History.Count > 30)
+        if (_panes.Count == 0)
         {
-            _settings.History.RemoveRange(30, _settings.History.Count - 30);
+            return;
+        }
+
+        var columns = CurrentColumns();
+        var existing = _settings.History.Find(item => SameColumns(EntryColumns(item), columns));
+        if (existing is null)
+        {
+            existing = new HistoryEntry
+            {
+                Started = DateTime.Now,
+            };
+        }
+
+        existing.Columns = columns;
+        existing.Book = columns[0].Book;
+        existing.Chapter = columns[0].Chapter;
+        existing.Verse = columns[0].Verse;
+        _settings.History.Remove(existing);
+        _settings.History.Insert(0, existing);
+        if (_settings.History.Count > 100)
+        {
+            _settings.History.RemoveRange(100, _settings.History.Count - 100);
         }
 
         RebuildHistoryMenu();
     }
 
+    private bool OpenSavedColumns()
+    {
+        if (_settings.History.Count == 0 || _panes.Count == 0)
+        {
+            return false;
+        }
+
+        var columns = EntryColumns(_settings.History[0]);
+        if (columns.Count != _panes.Count)
+        {
+            return false;
+        }
+
+        ApplyColumns(columns);
+        return true;
+    }
+
+    private void OpenHistory(HistoryEntry entry)
+    {
+        var columns = EntryColumns(entry);
+        if (columns.Count == 0)
+        {
+            return;
+        }
+
+        if (columns.Count == 1)
+        {
+            var column = columns[0];
+            NavigateTo(column.Book, column.Chapter, Math.Max(1, column.Verse));
+            ActivePane().FocusCurrentVerse();
+            return;
+        }
+
+        var count = Math.Clamp(columns.Count, 1, 4);
+        if (_panes.Count != count)
+        {
+            _settings.PaneCount = count;
+            _suppress = true;
+            SetPaneChecks(count);
+            _suppress = false;
+            RebuildPanes(load: false);
+        }
+
+        ApplyColumns(columns);
+        PushHistory();
+        SettingsStore.Save(_settings);
+        ActivePane().FocusCurrentVerse();
+    }
+
+    private void ApplyColumns(List<HistoryColumn> columns)
+    {
+        for (var i = 0; i < _panes.Count && i < columns.Count; i++)
+        {
+            var column = columns[i];
+            _panes[i].SetLocation(column.Book, column.Chapter, Math.Max(1, column.Verse));
+        }
+
+        var shown = ActivePane();
+        _settings.Book = shown.Book;
+        _settings.Chapter = shown.Chapter;
+        _settings.Verse = shown.Verse;
+        var info = BibleCatalog.Find(shown.Book);
+        if (info is not null)
+        {
+            SyncToolbar(info, shown.Chapter);
+            Title = $"{AppTitle} - {info.Abbr} {shown.Chapter}";
+            StatusText.Text = $"{info.Korean} {shown.Chapter}:{shown.Verse}  {shown.SelectedTranslationName}";
+        }
+
+        ReloadPanes();
+    }
+
+    private List<HistoryColumn> CurrentColumns()
+    {
+        return _panes.Select(pane => new HistoryColumn
+        {
+            Book = pane.Book,
+            Chapter = pane.Chapter,
+            Verse = pane.Verse,
+        }).ToList();
+    }
+
     private void RebuildHistoryMenu()
     {
         HistoryMenu.Items.Clear();
-        if (_settings.History.Count == 0)
+        var choices = _settings.History.Select(entry => new HistoryChoice
+        {
+            Entry = entry,
+            Label = FormatHistory(entry),
+        }).ToList();
+        var current = _panes.Count == 0 ? [] : CurrentColumns();
+
+        _suppress = true;
+        HistoryCombo.ItemsSource = choices;
+        HistoryCombo.SelectedItem = choices.FirstOrDefault(choice => SameColumns(EntryColumns(choice.Entry), current));
+        _suppress = false;
+
+        if (choices.Count == 0)
         {
             HistoryMenu.Items.Add(new MenuItem { Header = "(empty)", IsEnabled = false });
             return;
         }
 
-        foreach (var entry in _settings.History.Take(20))
+        foreach (var choice in choices)
         {
-            var book = BibleCatalog.Find(entry.Book);
-            var item = new MenuItem
-            {
-                Header = book is null ? "?" : $"{book.Abbr} {entry.Chapter}:{entry.Verse}",
-                Tag = entry,
-            };
-            item.Click += (_, _) => NavigateTo(entry.Book, entry.Chapter, entry.Verse);
+            var entry = choice.Entry;
+            var item = new MenuItem { Header = choice.Label, Tag = entry };
+            item.Click += (_, _) => OpenHistory(entry);
             HistoryMenu.Items.Add(item);
         }
+    }
+
+    private void HistoryCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppress || HistoryCombo.SelectedItem is not HistoryChoice choice)
+        {
+            return;
+        }
+
+        OpenHistory(choice.Entry);
+    }
+
+    private static string FormatHistory(HistoryEntry entry)
+    {
+        var names = EntryColumns(entry).Select(column =>
+        {
+            var book = BibleCatalog.Find(column.Book);
+            return book is null ? "?" : book.Abbr + " " + column.Chapter;
+        });
+        var name = string.Join(", ", names);
+        return entry.Started is DateTime started
+            ? name + "  " + started.ToString("yyyy-MM-dd HH:mm")
+            : name;
+    }
+
+    private static List<HistoryColumn> EntryColumns(HistoryEntry entry)
+    {
+        entry.Columns ??= [];
+        if (entry.Columns.Count > 0)
+        {
+            return entry.Columns;
+        }
+
+        if (entry.Book < 1 || entry.Chapter < 1)
+        {
+            return [];
+        }
+
+        return
+        [
+            new HistoryColumn
+            {
+                Book = entry.Book,
+                Chapter = entry.Chapter,
+                Verse = entry.Verse,
+            },
+        ];
+    }
+
+    private static bool SameColumns(IReadOnlyList<HistoryColumn> left, IReadOnlyList<HistoryColumn> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (left[i].Book != right[i].Book || left[i].Chapter != right[i].Chapter)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void NormalizeHistory(AppSettings settings)
+    {
+        var ordered = new List<HistoryEntry>();
+        for (var i = settings.History.Count - 1; i >= 0; i--)
+        {
+            var entry = settings.History[i];
+            var columns = EntryColumns(entry);
+            if (columns.Count == 0)
+            {
+                continue;
+            }
+
+            entry.Columns = columns;
+            entry.Book = columns[0].Book;
+            entry.Chapter = columns[0].Chapter;
+            entry.Verse = columns[0].Verse;
+            var match = ordered.Find(item => SameColumns(item.Columns, columns));
+            if (match is null)
+            {
+                ordered.Add(entry);
+                continue;
+            }
+
+            ordered.Remove(match);
+            ordered.Add(match);
+        }
+
+        ordered.Reverse();
+        if (ordered.Count > 100)
+        {
+            ordered.RemoveRange(100, ordered.Count - 100);
+        }
+
+        settings.History = ordered;
+    }
+
+    private sealed class HistoryChoice
+    {
+        public required HistoryEntry Entry { get; init; }
+
+        public required string Label { get; init; }
+
+        public override string ToString() => Label;
     }
 
     private void SetPaneChecks(int count)
@@ -648,6 +875,44 @@ public partial class MainWindow : Window, IBibleHost
         NavigateTo(bookNumber, chapter, 1);
     }
 
+    private void MoveToPreviousChapterEnd()
+    {
+        var book = BibleCatalog.Find(ActiveBook);
+        if (book is null)
+        {
+            return;
+        }
+
+        var chapter = ActiveChapter - 1;
+        if (chapter < 1)
+        {
+            book = BibleCatalog.Find(book.Number - 1);
+            if (book is null)
+            {
+                return;
+            }
+
+            chapter = book.Chapters;
+        }
+
+        NavigateTo(book.Number, chapter, LastVerseNumber(book.Number, chapter));
+        ActivePane().FocusCurrentVerse();
+    }
+
+    private int LastVerseNumber(int book, int chapter)
+    {
+        var pane = ActivePane();
+        var translation = _translations.FirstOrDefault(item =>
+            item.Id.Equals(pane.SelectedTranslationId, StringComparison.OrdinalIgnoreCase));
+        if (translation is null)
+        {
+            return 1;
+        }
+
+        var verses = _cache.Get(translation).GetChapter(book, chapter);
+        return verses.Count == 0 ? 1 : verses[^1].Verse;
+    }
+
     private void MoveBook(int delta)
     {
         var next = BibleCatalog.Find(ActiveBook + delta);
@@ -664,14 +929,6 @@ public partial class MainWindow : Window, IBibleHost
         if (!BibleCatalog.TryParsePassage(text, out var request, out var error) || request is null)
         {
             StatusText.Text = error;
-            return;
-        }
-
-        if (request.IsSingleVerse)
-        {
-            ShowReader();
-            var span = request.Spans[0];
-            NavigateTo(request.Book.Number, span.Chapter, span.StartVerse);
             return;
         }
 
@@ -995,6 +1252,8 @@ public partial class MainWindow : Window, IBibleHost
         ChapterCombo.Visibility = nav;
         NextChapterButton.Visibility = nav;
         NextBookButton.Visibility = nav;
+        HistoryLabel.Visibility = nav;
+        HistoryCombo.Visibility = nav;
     }
 
     private static void SetModeButton(System.Windows.Controls.Primitives.ToggleButton button, bool on)
@@ -1040,6 +1299,7 @@ public partial class MainWindow : Window, IBibleHost
         if (_panes.Count > 0)
         {
             RememberPaneTranslations();
+            PushHistory();
             var active = ActivePane();
             _settings.Book = active.Book;
             _settings.Chapter = active.Chapter;
@@ -1069,6 +1329,38 @@ public partial class MainWindow : Window, IBibleHost
     {
         base.OnSourceInitialized(e);
         RestoreWindowPlacement();
+        ApplyForegroundChrome(IsActive);
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        ApplyForegroundChrome(true);
+    }
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        base.OnDeactivated(e);
+        ApplyForegroundChrome(false);
+    }
+
+    private void ApplyForegroundChrome(bool foreground)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var caption = foreground ? ColorRef(255, 239, 176) : ColorRef(188, 188, 188);
+        var text = foreground ? ColorRef(48, 32, 0) : ColorRef(90, 90, 90);
+        DwmSetWindowAttribute(hwnd, CaptionColor, ref caption, 4);
+        DwmSetWindowAttribute(hwnd, TextColor, ref text, 4);
+    }
+
+    private static int ColorRef(byte red, byte green, byte blue)
+    {
+        return red | (green << 8) | (blue << 16);
     }
 
     private void RestoreWindowPlacement()
@@ -1108,9 +1400,14 @@ public partial class MainWindow : Window, IBibleHost
     }
 
     private const uint MonitorDefaultToNull = 0;
+    private const int CaptionColor = 35;
+    private const int TextColor = 36;
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativePoint
@@ -1207,7 +1504,18 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         var extend = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-        UsePaneUnderFocus().MoveVerse(e.Key == Key.Down ? 1 : -1, extend, snapToTop: false, keepSelection: !extend);
+        var column = UsePaneUnderFocus();
+        if (!column.MoveVerse(e.Key == Key.Down ? 1 : -1, extend, snapToTop: false) && !extend)
+        {
+            if (e.Key == Key.Up)
+            {
+                MoveToPreviousChapterEnd();
+            }
+            else
+            {
+                column.PulseCurrentVerse();
+            }
+        }
         e.Handled = true;
         return true;
     }

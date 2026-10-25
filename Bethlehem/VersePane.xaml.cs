@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Bethlehem;
@@ -18,8 +19,11 @@ public partial class VersePane : UserControl
         Color.FromRgb(0xFE, 0xEF, 0xFC),
     ];
 
+    private static readonly SolidColorBrush CurrentHeaderBrush = Freeze(Color.FromRgb(255, 239, 176));
+
     private readonly List<VerseRow> _rows = [];
     private VerseRow? _currentRow;
+    private int _pulseVersion;
     private VerseEntry? _current;
     private int _anchorIndex;
     private int _suspendScroll;
@@ -28,6 +32,7 @@ public partial class VersePane : UserControl
     private bool _scrollHooked;
     private bool _suppress;
     private bool _blankLine;
+    private SolidColorBrush _columnBrush = Freeze(PaneColors[0]);
 
     public VersePane()
     {
@@ -73,12 +78,11 @@ public partial class VersePane : UserControl
     public void SetColumnAppearance(int index, bool verticalSplit, bool showDivider)
     {
         var color = PaneColors[index % PaneColors.Length];
-        Background = Freeze(color);
-        ColumnHeader.Background = Freeze(Darken(color, 0.08));
+        _columnBrush = Freeze(color);
+        Background = _columnBrush;
+        ColumnHeader.Background = _columnBrush;
         BorderBrush = Freeze(Color.FromArgb(48, 60, 60, 60));
-        BorderThickness = showDivider
-            ? verticalSplit ? new Thickness(0, 0, 1, 0) : new Thickness(0, 0, 0, 1)
-            : new Thickness(0);
+        BorderThickness = new Thickness(0, 1, verticalSplit && showDivider ? 1 : 0, 1);
     }
 
     public void BindTranslations(IReadOnlyList<TranslationInfo> translations, string? selectedId)
@@ -102,12 +106,7 @@ public partial class VersePane : UserControl
 
     public void SetColumnActive(bool active)
     {
-        ColumnHeader.Background = active
-            ? new SolidColorBrush(Color.FromRgb(255, 224, 102))
-            : new SolidColorBrush(Color.FromRgb(228, 246, 224));
-        ColumnHeader.BorderBrush = active
-            ? new SolidColorBrush(Color.FromRgb(196, 138, 0))
-            : Brushes.Transparent;
+        ColumnHeader.Background = active ? CurrentHeaderBrush : _columnBrush;
     }
 
     public void ApplyStyle(AppSettings settings)
@@ -265,14 +264,14 @@ public partial class VersePane : UserControl
             return;
         }
 
-        MoveVerse(next - index, extendRange: false, snapToTop: true, keepSelection: false);
+        MoveVerse(next - index, extendRange: false, snapToTop: true);
     }
 
-    public void MoveVerse(int delta, bool extendRange, bool snapToTop, bool keepSelection)
+    public bool MoveVerse(int delta, bool extendRange, bool snapToTop)
     {
         if (delta == 0 || _rows.Count == 0)
         {
-            return;
+            return false;
         }
 
         var index = IndexOfVerse(Verse);
@@ -281,27 +280,21 @@ public partial class VersePane : UserControl
             index = Math.Clamp(_anchorIndex, 0, _rows.Count - 1);
         }
 
-        if (_rows[index].Entry is null)
+        if (index < 0 || _rows[index].Entry is null)
         {
-            return;
+            return false;
         }
 
         var next = index + delta;
         if (next < 0 || next >= _rows.Count || _rows[next].Entry is not { } entry)
         {
-            return;
+            return false;
         }
 
         var row = _rows[next];
         if (extendRange)
         {
             AddRange(_anchorIndex, next);
-        }
-        else if (!keepSelection)
-        {
-            VerseList.SelectedItems.Clear();
-            VerseList.SelectedItems.Add(row);
-            _anchorIndex = next;
         }
 
         Verse = entry.Verse;
@@ -319,6 +312,52 @@ public partial class VersePane : UserControl
 
         FocusRow(row);
         VerseSelected?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    public void PulseCurrentVerse()
+    {
+        if (_currentRow is null)
+        {
+            return;
+        }
+
+        if (VerseList.ItemContainerGenerator.ContainerFromItem(_currentRow) is not ListBoxItem item)
+        {
+            ScrollRowIntoView(_currentRow);
+            VerseList.UpdateLayout();
+            if (VerseList.ItemContainerGenerator.ContainerFromItem(_currentRow) is not ListBoxItem generated)
+            {
+                return;
+            }
+
+            item = generated;
+        }
+
+        if (item.Template.FindName("RowFill", item) is not Border fill)
+        {
+            return;
+        }
+
+        var grouped = _currentRow.IsGrouped;
+        var from = grouped ? Color.FromRgb(122, 58, 150) : Color.FromRgb(196, 138, 0);
+        var to = grouped ? Color.FromRgb(232, 210, 246) : Color.FromRgb(255, 239, 176);
+        var brush = new SolidColorBrush(from);
+        fill.Background = brush;
+        var version = ++_pulseVersion;
+        var animation = new ColorAnimation(from, to, TimeSpan.FromMilliseconds(420))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop,
+        };
+        animation.Completed += (_, _) =>
+        {
+            if (version == _pulseVersion)
+            {
+                fill.ClearValue(Border.BackgroundProperty);
+            }
+        };
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, animation);
     }
 
     private int VisibleVerseCount()
@@ -826,12 +865,6 @@ public partial class VersePane : UserControl
         var brush = new SolidColorBrush(color);
         brush.Freeze();
         return brush;
-    }
-
-    private static Color Darken(Color color, double amount)
-    {
-        static byte Mix(byte channel, double amount) => (byte)Math.Round(channel * (1 - amount));
-        return Color.FromRgb(Mix(color.R, amount), Mix(color.G, amount), Mix(color.B, amount));
     }
 
     private sealed class VerseRow : INotifyPropertyChanged

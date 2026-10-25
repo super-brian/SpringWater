@@ -101,6 +101,8 @@
                 <ComboBox x:Name="ChapterCombo" Width="64" Margin="6,0,0,0" SelectionChanged="ChapterCombo_OnSelectionChanged" />
                 <Button x:Name="NextChapterButton" Margin="6,0,0,0" ToolTip="다음 장" Click="NextChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72A;" FontSize="14" Padding="8,2" />
                 <Button x:Name="NextBookButton" ToolTip="다음 책" Click="NextBook_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE893;" FontSize="14" Padding="8,2" />
+                <TextBlock x:Name="HistoryLabel" Text="히스토리" Margin="10,0,4,0" VerticalAlignment="Center" />
+                <ComboBox x:Name="HistoryCombo" Width="420" ToolTip="히스토리" SelectionChanged="HistoryCombo_OnSelectionChanged" />
             </ToolBar>
         </ToolBarTray>
 
