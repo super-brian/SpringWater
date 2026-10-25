@@ -37,6 +37,9 @@
       <_BibleMissingPublish Include="@(BibleFile)" Condition="!Exists('$(_PublishFolder)%(Filename)%(Extension)')" />
     </ItemGroup>
     <Copy SourceFiles="@(_BibleMissingPublish)" DestinationFolder="$(_PublishFolder)" />
+    <Delete Files="$(_PublishFolder)Bethlehem.zip" />
+    <ZipDirectory SourceDirectory="$(_PublishFolder)" DestinationFile="$(BaseIntermediateOutputPath)Bethlehem.zip" Overwrite="true" />
+    <Copy SourceFiles="$(BaseIntermediateOutputPath)Bethlehem.zip" DestinationFiles="$(_PublishFolder)Bethlehem.zip" />
   </Target>
 
   <ItemGroup>
