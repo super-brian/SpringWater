@@ -38,4 +38,8 @@ public sealed class AppSettings
     public string[] PaneTranslations { get; set; } = ["kornkrv", "kordob", "engNASB", "engNLT"];
 
     public List<HistoryEntry> History { get; set; } = [];
+
+    public List<string[]> PassageVersionSets { get; set; } = [];
+
+    public List<string[]> SearchVersionSets { get; set; } = [];
 }

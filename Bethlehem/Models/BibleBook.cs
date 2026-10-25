@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Bethlehem;
 
 public sealed record BibleBook(
@@ -208,4 +210,281 @@ public static class BibleCatalog
         list.Sort((left, right) => right.Alias.Length.CompareTo(left.Alias.Length));
         return list;
     }
+
+    public static bool TryParsePassage(string input, out PassageRequest? request, out string error)
+    {
+        request = null;
+        error = "성경절의 입력 형식이 틀렸습니다. 예: 창 12:1-5, 요3:16";
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            error = "성경절을 입력하십시오.";
+            return false;
+        }
+
+        var text = input.Trim();
+        if (text.Length >= 2 && text[0] == '[' && text[^1] == ']')
+        {
+            text = text[1..^1].Trim();
+        }
+
+        var sawBook = false;
+        foreach (var (alias, info, ignoreCase) in Aliases)
+        {
+            if (alias.Length > text.Length)
+            {
+                continue;
+            }
+
+            var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!text.StartsWith(alias, comparison))
+            {
+                continue;
+            }
+
+            if (alias.Length < text.Length && char.IsLetter(text[alias.Length]))
+            {
+                continue;
+            }
+
+            var rest = text[alias.Length..].TrimStart();
+            if (rest.Length == 0)
+            {
+                continue;
+            }
+
+            sawBook = true;
+            var result = TryParseSpec(rest, info, out request, out var specError);
+            if (result == SpecResult.Ok)
+            {
+                error = string.Empty;
+                return true;
+            }
+
+            if (result == SpecResult.Invalid)
+            {
+                request = null;
+                error = specError;
+                return false;
+            }
+        }
+
+        if (sawBook)
+        {
+            error = "성경절의 입력 형식이 틀렸습니다. 예: 창 12:1-5, 요3:16";
+        }
+
+        return false;
+    }
+
+    private static SpecResult TryParseSpec(string rest, BibleBook book, out PassageRequest? request, out string error)
+    {
+        request = null;
+        error = string.Empty;
+
+        var cross = Regex.Match(rest, @"^(\d+)\s*[:：]\s*(\d+)\s*-\s*(\d+)\s*[:：]\s*(\d+)\s*$");
+        if (cross.Success)
+        {
+            var fromChapter = int.Parse(cross.Groups[1].Value);
+            var fromVerse = int.Parse(cross.Groups[2].Value);
+            var toChapter = int.Parse(cross.Groups[3].Value);
+            var toVerse = int.Parse(cross.Groups[4].Value);
+            if (!ValidChapter(book, fromChapter) || !ValidChapter(book, toChapter))
+            {
+                error = "장 번호가 맞지 않습니다.";
+                return SpecResult.Invalid;
+            }
+
+            if (fromVerse < 1 || toVerse < 1 || toChapter < fromChapter || (toChapter == fromChapter && toVerse < fromVerse))
+            {
+                error = "절 범위가 맞지 않습니다.";
+                return SpecResult.Invalid;
+            }
+
+            var spans = new List<PassageSpan>();
+            if (fromChapter == toChapter)
+            {
+                spans.Add(new PassageSpan(fromChapter, fromVerse, toVerse));
+            }
+            else
+            {
+                spans.Add(new PassageSpan(fromChapter, fromVerse, 0));
+                for (var chapter = fromChapter + 1; chapter < toChapter; chapter++)
+                {
+                    spans.Add(new PassageSpan(chapter, 1, 0));
+                }
+
+                spans.Add(new PassageSpan(toChapter, 1, toVerse));
+            }
+
+            request = Make(book, spans, $"{fromChapter}:{fromVerse}-{toChapter}:{toVerse}", single: false);
+            return SpecResult.Ok;
+        }
+
+        var verseRange = Regex.Match(rest, @"^(\d+)\s*[:：]\s*(\d+)\s*-\s*(\d+)\s*$");
+        if (verseRange.Success)
+        {
+            var chapter = int.Parse(verseRange.Groups[1].Value);
+            var fromVerse = int.Parse(verseRange.Groups[2].Value);
+            var toVerse = int.Parse(verseRange.Groups[3].Value);
+            if (!ValidChapter(book, chapter))
+            {
+                error = "장 번호가 맞지 않습니다.";
+                return SpecResult.Invalid;
+            }
+
+            if (fromVerse < 1 || toVerse < fromVerse)
+            {
+                error = "절 범위가 맞지 않습니다.";
+                return SpecResult.Invalid;
+            }
+
+            request = Make(
+                book,
+                [new PassageSpan(chapter, fromVerse, toVerse)],
+                $"{chapter}:{fromVerse}-{toVerse}",
+                single: fromVerse == toVerse);
+            return SpecResult.Ok;
+        }
+
+        var colonRange = Regex.Match(rest, @"^(\d+)\s*[:：]\s*-\s*(\d+)\s*[:：]\s*$");
+        if (colonRange.Success)
+        {
+            return ChapterRange(
+                book,
+                int.Parse(colonRange.Groups[1].Value),
+                int.Parse(colonRange.Groups[2].Value),
+                out request,
+                out error);
+        }
+
+        var list = Regex.Match(rest, @"^(\d+)\s*[:：]\s*(\d+(?:\s*,\s*\d+)*)\s*$");
+        if (list.Success)
+        {
+            var chapter = int.Parse(list.Groups[1].Value);
+            if (!ValidChapter(book, chapter))
+            {
+                error = "장 번호가 맞지 않습니다.";
+                return SpecResult.Invalid;
+            }
+
+            var parts = list.Groups[2].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 5)
+            {
+                error = "절은 최대 5개까지 입력할 수 있습니다.";
+                return SpecResult.Invalid;
+            }
+
+            var spans = new List<PassageSpan>();
+            var labels = new List<string>();
+            foreach (var part in parts)
+            {
+                if (!int.TryParse(part, out var verse) || verse < 1)
+                {
+                    error = "절 번호가 맞지 않습니다.";
+                    return SpecResult.Invalid;
+                }
+
+                spans.Add(new PassageSpan(chapter, verse, verse));
+                labels.Add(verse.ToString());
+            }
+
+            request = Make(book, spans, $"{chapter}:{string.Join(',', labels)}", single: spans.Count == 1);
+            return SpecResult.Ok;
+        }
+
+        var range = Regex.Match(rest, @"^(\d+)\s*-\s*(\d+)\s*$");
+        if (range.Success)
+        {
+            return ChapterRange(
+                book,
+                int.Parse(range.Groups[1].Value),
+                int.Parse(range.Groups[2].Value),
+                out request,
+                out error);
+        }
+
+        var whole = Regex.Match(rest, @"^(\d+)\s*[:：]?\s*$");
+        if (!whole.Success)
+        {
+            return SpecResult.NoMatch;
+        }
+
+        var wholeChapter = int.Parse(whole.Groups[1].Value);
+        if (!ValidChapter(book, wholeChapter))
+        {
+            error = "장 번호가 맞지 않습니다.";
+            return SpecResult.Invalid;
+        }
+
+        request = Make(book, [new PassageSpan(wholeChapter, 1, 0)], wholeChapter.ToString(), single: false);
+        return SpecResult.Ok;
+    }
+
+    private static SpecResult ChapterRange(
+        BibleBook book,
+        int fromChapter,
+        int toChapter,
+        out PassageRequest? request,
+        out string error)
+    {
+        request = null;
+        error = string.Empty;
+        if (!ValidChapter(book, fromChapter) || !ValidChapter(book, toChapter))
+        {
+            error = "장 번호가 맞지 않습니다.";
+            return SpecResult.Invalid;
+        }
+
+        if (toChapter < fromChapter)
+        {
+            error = "장 범위가 맞지 않습니다.";
+            return SpecResult.Invalid;
+        }
+
+        var spans = new List<PassageSpan>();
+        for (var chapter = fromChapter; chapter <= toChapter; chapter++)
+        {
+            spans.Add(new PassageSpan(chapter, 1, 0));
+        }
+
+        var label = fromChapter == toChapter ? fromChapter.ToString() : $"{fromChapter}-{toChapter}";
+        request = Make(book, spans, label, single: false);
+        return SpecResult.Ok;
+    }
+
+    private static bool ValidChapter(BibleBook book, int chapter)
+    {
+        return chapter >= 1 && chapter <= book.Chapters;
+    }
+
+    private static PassageRequest Make(BibleBook book, List<PassageSpan> spans, string label, bool single)
+    {
+        return new PassageRequest
+        {
+            Book = book,
+            Spans = spans,
+            SpanLabel = label,
+            IsSingleVerse = single,
+        };
+    }
+
+    private enum SpecResult
+    {
+        NoMatch,
+        Invalid,
+        Ok,
+    }
+}
+
+public readonly record struct PassageSpan(int Chapter, int StartVerse, int EndVerse);
+
+public sealed class PassageRequest
+{
+    public required BibleBook Book { get; init; }
+
+    public required IReadOnlyList<PassageSpan> Spans { get; init; }
+
+    public required string SpanLabel { get; init; }
+
+    public required bool IsSingleVerse { get; init; }
 }

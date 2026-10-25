@@ -1,0 +1,22 @@
+<Window x:Class="Bethlehem.PassageExampleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="성경절 직접 입력 예"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="White"
+        FontFamily="Malgun Gothic"
+        FontSize="14"
+        PreviewKeyDown="Window_OnPreviewKeyDown">
+    <StackPanel Margin="18,14,18,16">
+        <TextBlock Text="[창 12:1] (한 절)" Margin="0,1" />
+        <TextBlock Text="[창 12:1-5] (여러 절)" Margin="0,1" />
+        <TextBlock Text="[창 12:5-13:3] (장과 절을 이어서)" Margin="0,1" />
+        <TextBlock Text="[창 12:1,3,5,9] (절을 각각, 최대 5절)" Margin="0,1" />
+        <TextBlock Text="[창 12] 또는 [창 12:] (창세기 12장 전체)" Margin="0,1" />
+        <TextBlock Text="[창 5-7] 또는 [창 5:-7:] (창세기 5장부터 7장까지)" Margin="0,1" />
+        <TextBlock Text="※ Esc 나 Enter 키를 치면 닫힙니다." Margin="0,10,0,0" />
+    </StackPanel>
+</Window>

@@ -235,9 +235,161 @@ public partial class VersePane : UserControl
 
         Verse = row.Entry.Verse;
         _current = row.Entry;
-        VerseList.Focus();
+        FocusRow(row);
         VerseSelected?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
+    }
+
+    public void MovePage(int direction)
+    {
+        if (direction == 0 || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var index = IndexOfVerse(Verse);
+        if (index < 0)
+        {
+            index = Math.Clamp(_anchorIndex, 0, _rows.Count - 1);
+        }
+
+        if (index < 0 || _rows[index].Entry is null)
+        {
+            return;
+        }
+
+        var next = Math.Clamp(index + (direction < 0 ? -1 : 1) * VisibleVerseCount(), 0, _rows.Count - 1);
+        while (next > 0 && _rows[next].Entry is null)
+        {
+            next--;
+        }
+
+        if (next == index || _rows[next].Entry is null)
+        {
+            return;
+        }
+
+        MoveVerse(next - index, extendRange: false, snapToTop: true);
+    }
+
+    public void MoveVerse(int delta, bool extendRange, bool snapToTop)
+    {
+        if (delta == 0 || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var index = IndexOfVerse(Verse);
+        if (index < 0)
+        {
+            index = Math.Clamp(_anchorIndex, 0, _rows.Count - 1);
+        }
+
+        if (_rows[index].Entry is null)
+        {
+            return;
+        }
+
+        var next = index + delta;
+        if (next < 0 || next >= _rows.Count || _rows[next].Entry is not { } entry)
+        {
+            return;
+        }
+
+        var row = _rows[next];
+        if (extendRange)
+        {
+            AddRange(_anchorIndex, next);
+        }
+        else
+        {
+            VerseList.SelectedItems.Clear();
+            VerseList.SelectedItems.Add(row);
+            _anchorIndex = next;
+        }
+
+        Verse = entry.Verse;
+        _current = entry;
+        if (snapToTop)
+        {
+            VerseList.ScrollIntoView(row);
+            VerseList.UpdateLayout();
+            SnapRowToTop(row);
+        }
+        else
+        {
+            VerseList.ScrollIntoView(row);
+        }
+
+        FocusRow(row);
+        VerseSelected?.Invoke(this, EventArgs.Empty);
+    }
+
+    private int VisibleVerseCount()
+    {
+        if (FindScrollViewer(VerseList) is not ScrollViewer viewer || viewer.ViewportHeight <= 1)
+        {
+            return 1;
+        }
+
+        var count = 0;
+        foreach (var row in _rows)
+        {
+            if (row.Entry is null)
+            {
+                continue;
+            }
+
+            if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
+            {
+                continue;
+            }
+
+            if (!TryOffsetInViewer(item, viewer, out var y))
+            {
+                continue;
+            }
+
+            if (y + item.ActualHeight <= 1 || y >= viewer.ViewportHeight - 1)
+            {
+                continue;
+            }
+
+            count++;
+        }
+
+        return Math.Max(1, count);
+    }
+
+    private int IndexOfVerse(int verse)
+    {
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Entry?.Verse == verse)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void FocusRow(VerseRow row)
+    {
+        if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
+        {
+            VerseList.ScrollIntoView(row);
+            VerseList.UpdateLayout();
+            item = VerseList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+        }
+
+        if (item is not null)
+        {
+            item.Focus();
+            return;
+        }
+
+        VerseList.Focus();
     }
 
     private void HookScroll()
