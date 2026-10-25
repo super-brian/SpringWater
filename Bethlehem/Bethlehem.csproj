@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -15,14 +16,31 @@
     <ApplicationIcon>Resources\Bethlehem.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-    <OutputPath>$(MSBuildThisFileDirectory)..\publish\</OutputPath>
-  </PropertyGroup>
+  <ItemGroup>
+    <BibleFile Include="$(MSBuildThisFileDirectory)Resources\*.bdf" />
+  </ItemGroup>
+
+  <Target Name="CopyBibleFilesToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_BibleMissing Include="@(BibleFile)" Condition="!Exists('$(TargetDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_BibleMissing)" DestinationFolder="$(TargetDir)" />
+  </Target>
+
+  <Target Name="PublishReleaseFolder" AfterTargets="CopyBibleFilesToOutput" Condition="'$(Configuration)' == 'Release' and '$(PublishSingleFile)' != 'true' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_PublishFolder>$(MSBuildThisFileDirectory)..\publish\</_PublishFolder>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish" Properties="Configuration=Release;RuntimeIdentifier=win-x64;SelfContained=false;PublishSingleFile=true;PublishDir=$(_PublishFolder)" />
+    <Delete Files="$(_PublishFolder)$(AssemblyName).deps.json;$(_PublishFolder)$(AssemblyName).runtimeconfig.json;$(_PublishFolder)$(AssemblyName).dll" />
+    <ItemGroup>
+      <_BibleMissingPublish Include="@(BibleFile)" Condition="!Exists('$(_PublishFolder)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_BibleMissingPublish)" DestinationFolder="$(_PublishFolder)" />
+  </Target>
 
   <ItemGroup>
-    <Content Include="Resources\**\*" Exclude="Resources\Bethlehem.ico">
+    <Content Include="Resources\**\*" Exclude="Resources\Bethlehem.ico;Resources\*.bdf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Remove="Resources\Bethlehem.ico" />

@@ -6,13 +6,10 @@ public static class DataLocator
 {
     public static string? FindBibleFolder()
     {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        var folder = AppContext.BaseDirectory;
+        if (Directory.EnumerateFiles(folder, "*.bdf").Any())
         {
-            var candidate = Path.Combine(dir.FullName, "BethlehemOld");
-            if (Directory.Exists(candidate) && Directory.EnumerateFiles(candidate, "*.bdf").Any())
-            {
-                return candidate;
-            }
+            return folder;
         }
 
         return null;

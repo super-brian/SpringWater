@@ -53,7 +53,7 @@ dotnet run --project Bethlehem/Bethlehem.csproj
 
 Release 빌드는 프로그램을 `publish\`에 만듭니다.
 
-성경 본문은 이 저장소에 없습니다. 프로그램을 시작하면 프로그램 폴더에서 위로 올라가며, `.bdf` 파일이 있는 첫 `BethlehemOld` 폴더를 사용합니다. 그 폴더를 이 저장소 옆이나 빌드된 프로그램 옆에 두십시오. `파일` > `데이터 폴더 열기`로 그 폴더를 엽니다. 번역 이름은 `Bethlehem/Resources/translations.txt`에 있습니다.
+`.bdf` 파일은 `Bethlehem/Resources`에 있습니다. 빌드할 때 그 파일을 프로그램과 같은 폴더로 복사합니다. 프로그램은 그 폴더의 `.bdf` 파일만 읽습니다. `파일` > `데이터 폴더 열기`로 그 폴더를 엽니다.
 
 창 배치, 글꼴, 히스토리, 저장한 번역 묶음은 `%AppData%\Bethlehem\settings.json`에 저장됩니다.
 
@@ -108,6 +108,6 @@ dotnet run --project Bethlehem/Bethlehem.csproj
 
 A Release build writes the program to `publish\`.
 
-The Bible text is not in this repository. On startup the program walks up from its folder and uses the first `BethlehemOld` directory that contains `.bdf` files. Put that folder next to this repo, or next to the built program. `파일` > `데이터 폴더 열기` opens it. The translation names are listed in `Bethlehem/Resources/translations.txt`.
+The `.bdf` files are in `Bethlehem/Resources`. A build copies them into the same folder as the program. The program reads only the `.bdf` files in that folder. `파일` > `데이터 폴더 열기` opens it.
 
 Settings, including pane layout, fonts, history, and saved translation sets, are stored in `%AppData%\Bethlehem\settings.json`.

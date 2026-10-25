@@ -74,7 +74,7 @@ public partial class MainWindow : Window, IBibleHost
         RebuildPanes(load: false);
         NavigateTo(_settings.Book, _settings.Chapter, _settings.Verse, recordHistory: false);
         StatusText.Text = _translations.Count == 0
-            ? "BethlehemOld folder with .bdf files was not found."
+            ? "No .bdf files were found next to the program."
             : $"Loaded {_translations.Count} translations from {folder}";
         _settings.PassageVersionSets ??= [];
         _settings.SearchVersionSets ??= [];
@@ -1023,7 +1023,7 @@ public partial class MainWindow : Window, IBibleHost
         var folder = DataLocator.FindBibleFolder();
         if (folder is null)
         {
-            MessageBox.Show(this, "BethlehemOld folder was not found.", "Bethlehem");
+            MessageBox.Show(this, "No .bdf files were found next to the program.", "Bethlehem");
             return;
         }
 
