@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public partial class PassageExampleWindow : Window
 {

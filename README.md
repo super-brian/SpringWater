@@ -1,12 +1,12 @@
-# Bethlehem
+# 샘물 (SpringWater)
 
 [한국어](#한국어) · [English](#english)
 
 ## 한국어
 
-예전 Bethlehem 프로그램을 WPF로 다시 만든 Windows 성경 읽기 프로그램입니다. 같은 `.bdf` 파일을 읽고, 한글 번역과 영어 번역을 함께 보여 줍니다.
+샘물(SpringWater)은 예전 Bethlehem 프로그램을 WPF로 다시 만든 Windows 성경 읽기 프로그램입니다. 같은 `.bdf` 파일을 읽고, 한글 번역과 영어 번역을 함께 보여 줍니다.
 
-창 제목에는 `Bethlehem/Bethlehem.csproj`의 버전이 붙습니다. 지금은 1.0.0입니다.
+창 제목에는 `SpringWater/SpringWater.csproj`의 버전이 붙습니다. 지금은 1.0.1입니다.
 
 ### 성경보기
 
@@ -54,20 +54,20 @@
 Windows와 .NET 10 SDK가 필요합니다.
 
 ```powershell
-dotnet run --project Bethlehem/Bethlehem.csproj
+dotnet run --project SpringWater/SpringWater.csproj
 ```
 
-Release 빌드는 프로그램을 `publish\`에 만들고, 그 폴더를 `publish\Bethlehem.zip`으로 묶습니다. 같은 이름의 `.bdf` 파일이 이미 있으면 덮어쓰지 않습니다.
+Release 빌드는 프로그램을 `publish\SpringWater.exe`로 만들고, 그 폴더를 `publish\SpringWater.zip`으로 묶습니다. 같은 이름의 `.bdf` 파일이 이미 있으면 덮어쓰지 않습니다.
 
-`.bdf` 파일은 `Bethlehem/Resources`에 있습니다. 빌드할 때 없는 파일만 프로그램과 같은 폴더로 복사합니다. 프로그램은 그 폴더의 `.bdf` 파일만 읽습니다. `파일` > `데이터 폴더 열기`로 그 폴더를 엽니다.
+`.bdf` 파일은 `SpringWater/Resources`에 있습니다. 빌드할 때 없는 파일만 프로그램과 같은 폴더로 복사합니다. 프로그램은 그 폴더의 `.bdf` 파일만 읽습니다. `파일` > `데이터 폴더 열기`로 그 폴더를 엽니다.
 
-창 배치, 글꼴, 히스토리, 저장한 번역 묶음은 `%AppData%\Bethlehem\settings.json`에 저장됩니다. 장을 옮기면 히스토리도 바로 저장됩니다.
+창 배치, 글꼴, 히스토리, 저장한 번역 묶음은 `%AppData%\SpringWater\settings.json`에 저장됩니다. 장을 옮기면 히스토리도 바로 저장됩니다. 그 파일이 아직 없으면 예전 `%AppData%\Bethlehem\settings.json`을 읽습니다.
 
 ## English
 
-Windows Bible reader rebuilt in WPF from the old Bethlehem program. It reads the same `.bdf` files and shows Korean and English translations together.
+SpringWater is a Windows Bible reader rebuilt in WPF from the old Bethlehem program. The Korean name is 샘물. It reads the same `.bdf` files and shows Korean and English translations together.
 
-The window title includes the version from `Bethlehem/Bethlehem.csproj` (currently 1.0.0).
+The window title includes the version from `SpringWater/SpringWater.csproj` (currently 1.0.1).
 
 ### Bible reader
 
@@ -115,11 +115,11 @@ Korean abbreviations (`요3:16`), full Korean book names, and English names (`Jo
 Requires the .NET 10 SDK on Windows.
 
 ```powershell
-dotnet run --project Bethlehem/Bethlehem.csproj
+dotnet run --project SpringWater/SpringWater.csproj
 ```
 
-A Release build writes the program to `publish\` and packs that folder into `publish\Bethlehem.zip`. An existing `.bdf` file with the same name is left as it is.
+A Release build writes `publish\SpringWater.exe` and packs that folder into `publish\SpringWater.zip`. An existing `.bdf` file with the same name is left as it is.
 
-The `.bdf` files are in `Bethlehem/Resources`. A build copies a file next to the program only when that file is not already there. The program reads only the `.bdf` files in that folder. `파일` > `데이터 폴더 열기` opens it.
+The `.bdf` files are in `SpringWater/Resources`. A build copies a file next to the program only when that file is not already there. The program reads only the `.bdf` files in that folder. `파일` > `데이터 폴더 열기` opens it.
 
-Pane layout, fonts, history, saved translation sets, and the window position are stored in `%AppData%\Bethlehem\settings.json`. Changing chapter saves the history immediately.
+Pane layout, fonts, history, saved translation sets, and the window position are stored in `%AppData%\SpringWater\settings.json`. Changing chapter saves the history immediately. If that file is not there yet, the old `%AppData%\Bethlehem\settings.json` is read.

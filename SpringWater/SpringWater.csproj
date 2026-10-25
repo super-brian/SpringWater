@@ -7,13 +7,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <RootNamespace>Bethlehem</RootNamespace>
-    <AssemblyName>Bethlehem</AssemblyName>
-    <ApplicationTitle>Bethlehem</ApplicationTitle>
-    <Product>Bethlehem</Product>
-    <Version>1.0.1</Version>
+    <RootNamespace>SpringWater</RootNamespace>
+    <AssemblyName>SpringWater</AssemblyName>
+    <ApplicationTitle>샘물</ApplicationTitle>
+    <Product>SpringWater</Product>
+    <Version>1.0.2</Version>
     <Description>WPF rebuild of the BethlehemOld Bible reader</Description>
-    <ApplicationIcon>Resources\Bethlehem.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\SpringWater.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,17 +37,17 @@
       <_BibleMissingPublish Include="@(BibleFile)" Condition="!Exists('$(_PublishFolder)%(Filename)%(Extension)')" />
     </ItemGroup>
     <Copy SourceFiles="@(_BibleMissingPublish)" DestinationFolder="$(_PublishFolder)" />
-    <Delete Files="$(_PublishFolder)Bethlehem.zip" />
-    <ZipDirectory SourceDirectory="$(_PublishFolder)" DestinationFile="$(BaseIntermediateOutputPath)Bethlehem.zip" Overwrite="true" />
-    <Copy SourceFiles="$(BaseIntermediateOutputPath)Bethlehem.zip" DestinationFiles="$(_PublishFolder)Bethlehem.zip" />
+    <Delete Files="$(_PublishFolder)$(AssemblyName).zip" />
+    <ZipDirectory SourceDirectory="$(_PublishFolder)" DestinationFile="$(BaseIntermediateOutputPath)$(AssemblyName).zip" Overwrite="true" />
+    <Copy SourceFiles="$(BaseIntermediateOutputPath)$(AssemblyName).zip" DestinationFiles="$(_PublishFolder)$(AssemblyName).zip" />
   </Target>
 
   <ItemGroup>
-    <Content Include="Resources\**\*" Exclude="Resources\Bethlehem.ico;Resources\*.bdf">
+    <Content Include="Resources\**\*" Exclude="Resources\SpringWater.ico;Resources\*.bdf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <None Remove="Resources\Bethlehem.ico" />
-    <Resource Include="Resources\Bethlehem.ico" />
+    <None Remove="Resources\SpringWater.ico" />
+    <Resource Include="Resources\SpringWater.ico" />
   </ItemGroup>
 
 </Project>

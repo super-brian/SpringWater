@@ -5,7 +5,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Bethlehem;
+namespace SpringWater;
 
 public partial class PassageView : UserControl
 {

@@ -1,11 +1,11 @@
 ---
-description: Bump Bethlehem major.minor.patch when the user asks to release or push a release
+description: Bump SpringWater major.minor.patch when the user asks to release or push a release
 alwaysApply: true
 ---
 
 # Release version
 
-The app version is `<Version>` in `Bethlehem/Bethlehem.csproj`. It uses major.minor.patch only, starting from the number already in that file.
+The app version is `<Version>` in `SpringWater/SpringWater.csproj`. It uses major.minor.patch only, starting from the number already in that file.
 
 When the user asks to release, push a release, or ship a Release build:
 
