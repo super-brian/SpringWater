@@ -42,4 +42,14 @@ public sealed class AppSettings
     public List<string[]> PassageVersionSets { get; set; } = [];
 
     public List<string[]> SearchVersionSets { get; set; } = [];
+
+    public double? WindowLeft { get; set; }
+
+    public double? WindowTop { get; set; }
+
+    public double? WindowWidth { get; set; }
+
+    public double? WindowHeight { get; set; }
+
+    public bool WindowMaximized { get; set; }
 }

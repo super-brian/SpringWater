@@ -5,18 +5,116 @@
              UseLayoutRounding="True"
              SnapsToDevicePixels="True"
              TextOptions.TextFormattingMode="Display"
-             TextOptions.TextRenderingMode="ClearType">
+             TextOptions.TextRenderingMode="ClearType"
+             PreviewMouseDown="Pane_OnPreviewMouseDown">
+    <UserControl.Resources>
+        <Style x:Key="VerseItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="RowFill" Background="Transparent" Margin="2" />
+                            <Border x:Name="EdgeTop" Height="2" VerticalAlignment="Top" Background="Transparent" />
+                            <Border x:Name="EdgeBottom" Height="2" VerticalAlignment="Bottom" Background="Transparent" />
+                            <Border x:Name="EdgeLeft" Width="2" HorizontalAlignment="Left" Background="Transparent" />
+                            <Border x:Name="EdgeRight" Width="2" HorizontalAlignment="Right" Background="Transparent" />
+                            <ContentPresenter Margin="2" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowFill" Property="Background" Value="#FFD6E4F0" />
+                                <Setter TargetName="EdgeLeft" Property="Background" Value="#FF2F5496" />
+                                <Setter TargetName="EdgeRight" Property="Background" Value="#FF2F5496" />
+                                <Setter TargetName="EdgeTop" Property="Background" Value="#FF2F5496" />
+                                <Setter TargetName="EdgeBottom" Property="Background" Value="#FF2F5496" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter TargetName="RowFill" Property="Background" Value="#FFFFEFB0" />
+                                <Setter TargetName="EdgeLeft" Property="Background" Value="#FFC48A00" />
+                                <Setter TargetName="EdgeRight" Property="Background" Value="#FFC48A00" />
+                                <Setter TargetName="EdgeTop" Property="Background" Value="#FFC48A00" />
+                                <Setter TargetName="EdgeBottom" Property="Background" Value="#FFC48A00" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsGrouped}" Value="True">
+                                <Setter TargetName="RowFill" Property="Background" Value="#FFE8D2F6" />
+                                <Setter TargetName="EdgeLeft" Property="Background" Value="#FF7A3A96" />
+                                <Setter TargetName="EdgeRight" Property="Background" Value="#FF7A3A96" />
+                                <Setter TargetName="EdgeTop" Property="Background" Value="#FF7A3A96" />
+                                <Setter TargetName="EdgeBottom" Property="Background" Value="#FF7A3A96" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding JoinAbove}" Value="True" />
+                                    <Condition Binding="{Binding IsCurrent}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="EdgeTop" Property="Background" Value="#FFD6E4F0" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding JoinBelow}" Value="True" />
+                                    <Condition Binding="{Binding IsCurrent}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="EdgeBottom" Property="Background" Value="#FFD6E4F0" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding JoinAbove}" Value="True" />
+                                    <Condition Binding="{Binding IsCurrent}" Value="True" />
+                                    <Condition Binding="{Binding IsGrouped}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="EdgeTop" Property="Background" Value="#FFFFEFB0" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding JoinBelow}" Value="True" />
+                                    <Condition Binding="{Binding IsCurrent}" Value="True" />
+                                    <Condition Binding="{Binding IsGrouped}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="EdgeBottom" Property="Background" Value="#FFFFEFB0" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding JoinAbove}" Value="True" />
+                                    <Condition Binding="{Binding IsGrouped}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="EdgeTop" Property="Background" Value="#FFE8D2F6" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding JoinBelow}" Value="True" />
+                                    <Condition Binding="{Binding IsGrouped}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="EdgeBottom" Property="Background" Value="#FFE8D2F6" />
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <DockPanel>
         <Border x:Name="ColumnHeader"
                 DockPanel.Dock="Top"
                 Background="#FFE4F6E0"
-                Padding="6,4">
+                BorderBrush="Transparent"
+                BorderThickness="3"
+                Padding="8,6"
+                SnapsToDevicePixels="True">
             <DockPanel>
-                <TextBlock x:Name="LocationText"
-                           DockPanel.Dock="Right"
-                           Margin="8,0,0,0"
-                           VerticalAlignment="Center"
-                           Foreground="#FF3E3A32" />
+                <Border x:Name="LocationFrame"
+                        DockPanel.Dock="Right"
+                        Margin="8,0,0,0"
+                        Padding="2,0"
+                        Background="Transparent"
+                        SnapsToDevicePixels="True"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="LocationText"
+                               VerticalAlignment="Center"
+                               Foreground="#FF3E3A32" />
+                </Border>
                 <ComboBox x:Name="TranslationCombo"
                           DisplayMemberPath="DisplayName"
                           SelectionChanged="TranslationCombo_OnSelectionChanged" />
@@ -26,11 +124,16 @@
                  BorderThickness="0"
                  Background="Transparent"
                  HorizontalContentAlignment="Stretch"
+                 VirtualizingPanel.IsVirtualizing="False"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  ScrollViewer.CanContentScroll="False"
                  SelectionMode="Multiple"
-                 PreviewMouseDown="VerseList_OnPreviewMouseDown"
                  PreviewMouseLeftButtonDown="VerseList_OnPreviewMouseLeftButtonDown">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <TextBlock Text="{Binding Display}"

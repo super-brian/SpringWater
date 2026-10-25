@@ -90,10 +90,14 @@
                 <Separator x:Name="ReaderNavSeparator" />
                 <Button x:Name="PrevBookButton" ToolTip="이전 책" Click="PrevBook_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE892;" FontSize="14" Padding="8,2" />
                 <Button x:Name="PrevChapterButton" ToolTip="이전 장" Click="PrevChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72B;" FontSize="14" Padding="8,2" />
-                <TextBlock x:Name="OldBookLabel" Text="구약" Margin="8,0,2,0" VerticalAlignment="Center" />
-                <ComboBox x:Name="OldBookCombo" Width="188" ToolTip="구약" DisplayMemberPath="Label" SelectionChanged="OldBookCombo_OnSelectionChanged" />
-                <TextBlock x:Name="NewBookLabel" Text="신약" Margin="8,0,2,0" VerticalAlignment="Center" />
-                <ComboBox x:Name="NewBookCombo" Width="188" ToolTip="신약" DisplayMemberPath="Label" SelectionChanged="NewBookCombo_OnSelectionChanged" />
+                <TextBlock x:Name="OldBookLabel" Text="구약" Margin="8,0,4,0" VerticalAlignment="Center" />
+                <Border x:Name="OldBookFrame" Margin="0,1,2,1" Padding="1" BorderThickness="0" Background="Transparent" SnapsToDevicePixels="True" VerticalAlignment="Center">
+                    <ComboBox x:Name="OldBookCombo" Width="188" ToolTip="구약" DisplayMemberPath="Label" SelectionChanged="OldBookCombo_OnSelectionChanged" IsKeyboardFocusWithinChanged="BookCombo_OnFocusChanged" />
+                </Border>
+                <TextBlock x:Name="NewBookLabel" Text="신약" Margin="8,0,4,0" VerticalAlignment="Center" />
+                <Border x:Name="NewBookFrame" Margin="0,1,0,1" Padding="1" BorderThickness="0" Background="Transparent" SnapsToDevicePixels="True" VerticalAlignment="Center">
+                    <ComboBox x:Name="NewBookCombo" Width="188" ToolTip="신약" DisplayMemberPath="Label" SelectionChanged="NewBookCombo_OnSelectionChanged" IsKeyboardFocusWithinChanged="BookCombo_OnFocusChanged" />
+                </Border>
                 <ComboBox x:Name="ChapterCombo" Width="64" Margin="6,0,0,0" SelectionChanged="ChapterCombo_OnSelectionChanged" />
                 <Button x:Name="NextChapterButton" Margin="6,0,0,0" ToolTip="다음 장" Click="NextChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72A;" FontSize="14" Padding="8,2" />
                 <Button x:Name="NextBookButton" ToolTip="다음 책" Click="NextBook_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE893;" FontSize="14" Padding="8,2" />

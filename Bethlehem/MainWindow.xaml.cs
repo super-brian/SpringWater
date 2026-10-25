@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -26,7 +27,7 @@ public partial class MainWindow : Window, IBibleHost
     private readonly List<TranslationInfo> _translations = [];
     private VersePane? _activePane;
     private bool _suppress;
-    private bool _scrollSync;
+    private bool _verseSync;
     private bool _searchOpen;
     private bool _passageOpen;
 
@@ -199,7 +200,6 @@ public partial class MainWindow : Window, IBibleHost
             pane.TranslationChanged += (_, _) => ReloadPane(pane);
             pane.Activated += (_, _) => SetActivePane(pane);
             pane.VerseSelected += (_, _) => OnVerseSelected(pane);
-            pane.TopVerseChanged += (_, verse) => SyncScroll(pane, verse);
             if (_settings.VerticalLayout)
             {
                 Grid.SetColumn(pane, index);
@@ -214,6 +214,11 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         _activePane = _panes.FirstOrDefault();
+        foreach (var pane in _panes)
+        {
+            pane.SetColumnActive(ReferenceEquals(pane, _activePane));
+        }
+
         if (load)
         {
             ReloadPanes();
@@ -271,23 +276,38 @@ public partial class MainWindow : Window, IBibleHost
         var oldTestament = book.Number <= 39;
         OldBookCombo.SelectedItem = oldTestament ? book : null;
         NewBookCombo.SelectedItem = oldTestament ? null : book;
-        MarkBookCombo(OldBookCombo, oldTestament);
-        MarkBookCombo(NewBookCombo, !oldTestament);
+        MarkBookCombo(OldBookFrame, OldBookCombo, oldTestament);
+        MarkBookCombo(NewBookFrame, NewBookCombo, !oldTestament);
         ChapterCombo.ItemsSource = Enumerable.Range(1, book.Chapters).ToList();
         ChapterCombo.SelectedItem = chapter;
         _suppress = false;
     }
 
-    private static void MarkBookCombo(ComboBox combo, bool active)
+    private void BookCombo_OnFocusChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        combo.Background = active
-            ? new SolidColorBrush(Color.FromRgb(214, 228, 240))
-            : Brushes.White;
-        combo.BorderBrush = active
-            ? new SolidColorBrush(Color.FromRgb(47, 84, 150))
-            : new SolidColorBrush(Color.FromRgb(170, 170, 170));
-        combo.BorderThickness = new Thickness(active ? 2 : 1);
+        var book = BibleCatalog.Find(ActiveBook);
+        if (book is null)
+        {
+            return;
+        }
+
+        var oldTestament = book.Number <= 39;
+        MarkBookCombo(OldBookFrame, OldBookCombo, oldTestament);
+        MarkBookCombo(NewBookFrame, NewBookCombo, !oldTestament);
+    }
+
+    private static void MarkBookCombo(Border frame, ComboBox combo, bool active)
+    {
+        var fill = new SolidColorBrush(Color.FromRgb(214, 228, 240));
+        var blue = new SolidColorBrush(Color.FromRgb(47, 84, 150));
         combo.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+        combo.Background = active ? fill : Brushes.White;
+        combo.BorderBrush = Brushes.Transparent;
+        combo.BorderThickness = new Thickness(0);
+        frame.Background = active ? fill : Brushes.Transparent;
+        frame.BorderBrush = blue;
+        frame.BorderThickness = new Thickness(active ? 2 : 0);
+        frame.Padding = new Thickness(active ? 0 : 1);
     }
 
     private BibleBook? SelectedToolbarBook()
@@ -338,32 +358,19 @@ public partial class MainWindow : Window, IBibleHost
 
     private void SetActivePane(VersePane pane)
     {
+        var changed = !ReferenceEquals(_activePane, pane);
         _activePane = pane;
-        SyncToolbarFromActivePane();
-    }
-
-    private void SyncScroll(VersePane source, int verse)
-    {
-        if (_scrollSync || _panes.Count < 2)
+        foreach (var other in _panes)
         {
-            return;
-        }
-
-        _scrollSync = true;
-        try
-        {
-            foreach (var pane in _panes)
+            var active = ReferenceEquals(other, pane);
+            other.SetColumnActive(active);
+            if (changed && !active)
             {
-                if (!ReferenceEquals(pane, source))
-                {
-                    pane.AlignTopVerse(verse);
-                }
+                other.ClearSelection();
             }
         }
-        finally
-        {
-            _scrollSync = false;
-        }
+
+        SyncToolbarFromActivePane();
     }
 
     private void OnVerseSelected(VersePane pane)
@@ -378,6 +385,26 @@ public partial class MainWindow : Window, IBibleHost
         StatusText.Text = book is null
             ? verse.Reference
             : $"{book.Korean} {verse.Chapter}:{verse.Verse}  {pane.SelectedTranslationName}";
+        if (_verseSync)
+        {
+            return;
+        }
+
+        _verseSync = true;
+        try
+        {
+            foreach (var other in _panes)
+            {
+                if (!ReferenceEquals(other, pane) && other.Book == verse.Book && other.Chapter == verse.Chapter)
+                {
+                    other.MatchCurrentVerse(verse.Verse);
+                }
+            }
+        }
+        finally
+        {
+            _verseSync = false;
+        }
     }
 
     private string? DefaultTranslation(int index)
@@ -467,6 +494,7 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         NavigateTo(book.Number, 1, 1);
+        ActivePane().FocusCurrentVerse();
     }
 
     private void NewBookCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -477,6 +505,7 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         NavigateTo(book.Number, 1, 1);
+        ActivePane().FocusCurrentVerse();
     }
 
     private void ChapterCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -960,9 +989,9 @@ public partial class MainWindow : Window, IBibleHost
         PrevBookButton.Visibility = nav;
         PrevChapterButton.Visibility = nav;
         OldBookLabel.Visibility = nav;
-        OldBookCombo.Visibility = nav;
+        OldBookFrame.Visibility = nav;
         NewBookLabel.Visibility = nav;
-        NewBookCombo.Visibility = nav;
+        NewBookFrame.Visibility = nav;
         ChapterCombo.Visibility = nav;
         NextChapterButton.Visibility = nav;
         NextBookButton.Visibility = nav;
@@ -1017,7 +1046,77 @@ public partial class MainWindow : Window, IBibleHost
             _settings.Verse = active.Verse;
         }
 
+        RememberWindowPlacement();
         SettingsStore.Save(_settings);
+    }
+
+    private void RememberWindowPlacement()
+    {
+        var bounds = RestoreBounds;
+        if (bounds.IsEmpty || bounds.Width < MinWidth || bounds.Height < MinHeight)
+        {
+            return;
+        }
+
+        _settings.WindowLeft = bounds.Left;
+        _settings.WindowTop = bounds.Top;
+        _settings.WindowWidth = bounds.Width;
+        _settings.WindowHeight = bounds.Height;
+        _settings.WindowMaximized = WindowState == WindowState.Maximized;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        RestoreWindowPlacement();
+    }
+
+    private void RestoreWindowPlacement()
+    {
+        if (_settings.WindowLeft is not double left
+            || _settings.WindowTop is not double top
+            || _settings.WindowWidth is not double width
+            || _settings.WindowHeight is not double height
+            || width < MinWidth
+            || height < MinHeight
+            || !double.IsFinite(left)
+            || !double.IsFinite(top))
+        {
+            return;
+        }
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var center = new NativePoint
+        {
+            X = (int)Math.Round((left + (width / 2)) * dpi.DpiScaleX),
+            Y = (int)Math.Round((top + (height / 2)) * dpi.DpiScaleY),
+        };
+        if (MonitorFromPoint(center, MonitorDefaultToNull) == IntPtr.Zero)
+        {
+            return;
+        }
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = left;
+        Top = top;
+        Width = width;
+        Height = height;
+        if (_settings.WindowMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    private const uint MonitorDefaultToNull = 0;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
     }
 
     private void Window_OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -1055,7 +1154,33 @@ public partial class MainWindow : Window, IBibleHost
 
     private bool TryMoveFocusedVerse(KeyEventArgs e)
     {
-        if (_searchOpen || _passageOpen || _panes.Count == 0 || IsEditingFocused())
+        if (_searchOpen || _passageOpen || _panes.Count == 0)
+        {
+            return false;
+        }
+
+        if (e.Key == Key.Escape && !IsEditingFocused())
+        {
+            var cleared = false;
+            foreach (var pane in _panes)
+            {
+                if (pane.HasSelection)
+                {
+                    pane.ClearSelection();
+                    cleared = true;
+                }
+            }
+
+            if (!cleared)
+            {
+                return false;
+            }
+
+            e.Handled = true;
+            return true;
+        }
+
+        if (IsEditingFocused())
         {
             return false;
         }
@@ -1082,7 +1207,7 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         var extend = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-        UsePaneUnderFocus().MoveVerse(e.Key == Key.Down ? 1 : -1, extend, snapToTop: false);
+        UsePaneUnderFocus().MoveVerse(e.Key == Key.Down ? 1 : -1, extend, snapToTop: false, keepSelection: !extend);
         e.Handled = true;
         return true;
     }
