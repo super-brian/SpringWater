@@ -49,5 +49,3 @@ playground.xcworkspace
 .idea/
 *.swp
 *~
-
-# Bible text in Bibles/ is project data and should be kept.

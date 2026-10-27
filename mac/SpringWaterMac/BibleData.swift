@@ -302,7 +302,7 @@ enum DataLocator {
         }
         candidates.append(Bundle.main.bundleURL.deletingLastPathComponent())
         let home = FileManager.default.homeDirectoryForCurrentUser
-        candidates.append(home.appendingPathComponent("m/SpringWaterMac/Bibles", isDirectory: true))
+        candidates.append(home.appendingPathComponent("m/SpringWater/SpringWater/Resources", isDirectory: true))
         candidates.append(home.appendingPathComponent("Library/Application Support/SpringWater", isDirectory: true))
         return candidates
     }

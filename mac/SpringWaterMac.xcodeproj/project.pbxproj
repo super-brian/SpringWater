@@ -115,7 +115,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "BIBLE_SRC=\"${SRCROOT}/Bibles\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Bibles\"\nif [ -d \"$BIBLE_SRC\" ]; then\n  mkdir -p \"$DEST\"\n  find \"$BIBLE_SRC\" -maxdepth 1 -iname '*.bdf' -exec cp -f {} \"$DEST/\" \\;\nfi\n";
+			shellScript = "BIBLE_SRC=\"${SRCROOT}/../SpringWater/Resources\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Bibles\"\nif [ -d \"$BIBLE_SRC\" ]; then\n  mkdir -p \"$DEST\"\n  find \"$BIBLE_SRC\" -maxdepth 1 -iname '*.bdf' -exec cp -f {} \"$DEST/\" \\;\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

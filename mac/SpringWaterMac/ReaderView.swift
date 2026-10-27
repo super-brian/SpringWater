@@ -26,7 +26,7 @@ struct ReaderView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("성경 파일(.bdf)을 찾지 못했습니다.")
                 .font(.system(size: 18, weight: .semibold))
-            Text("성경 파일은 이 프로젝트의 Bibles 폴더에 있습니다. 빌드할 때 앱 안으로 복사됩니다.")
+            Text("성경 파일은 빌드할 때 앱 안으로 복사됩니다.")
                 .font(.system(size: 13))
             Text(model.lookedIn.joined(separator: "\n"))
                 .font(.system(size: 12, design: .monospaced))
