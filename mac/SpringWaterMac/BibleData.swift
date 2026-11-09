@@ -339,7 +339,13 @@ private func decodeBdf(_ data: Data) -> String {
     if let text = String(data: data, encoding: eucKr) {
         return text
     }
-    return String(data: data, encoding: .utf8) ?? ""
+    if let text = String(data: data, encoding: .utf8) {
+        return text
+    }
+    // Some .bdf files contain a few illegal bytes for CP949 (e.g. a stray 0xFF).
+    // Falling back to Latin-1 keeps English verse text and the leading book numbers,
+    // so one bad file does not wipe books 11-17 for NASB.
+    return String(data: data, encoding: .isoLatin1) ?? ""
 }
 
 private func parseVerseLine(_ line: Substring) -> VerseEntry? {

@@ -123,7 +123,8 @@ public sealed class TranslationBible
             return Encoding.Unicode;
         }
 
-        return Encoding.GetEncoding(949);
+        // Allow replacement so one illegal byte (seen in engNASB3.bdf) does not fail the file.
+        return Encoding.GetEncoding(949, EncoderFallback.ReplacementFallback, DecoderFallback.ReplacementFallback);
     }
 }
 
