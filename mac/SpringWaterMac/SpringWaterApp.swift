@@ -19,10 +19,13 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var historyMenu = NSMenu()
     private var searchVersionMenu = NSMenu()
     private var passageVersionMenu = NSMenu()
-    private var searchChoices: [[String]] = []
-    private var passageChoices: [[String]] = []
+    private var searchFindChoices: [SearchFindEntry] = []
+    private var passageFindChoices: [PassageFindEntry] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+        NSApp.applicationIconImage = icon
+        NSApp.dockTile.display()
         installMenu()
         openWindow()
     }
@@ -78,7 +81,13 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item("종료", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp),
         ]))
         main.addItem(submenu("편집", items: [
+            firstResponderItem("실행 취소", Selector(("undo:")), key: "z"),
+            .separator(),
+            firstResponderItem("잘라내기", #selector(NSText.cut(_:)), key: "x"),
             item("복사", #selector(copySelection), key: "c"),
+            firstResponderItem("붙여넣기", #selector(NSText.paste(_:)), key: "v"),
+            firstResponderItem("모두 선택", #selector(NSText.selectAll(_:)), key: "a"),
+            .separator(),
             item("장절로성구찾기", #selector(focusPassage), key: "g"),
         ]))
 
@@ -111,8 +120,8 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
         searchVersionMenu.delegate = self
         passageVersionMenu.delegate = self
         historyMenu.delegate = self
-        find.addItem(submenuItem("단어로성구찾기 버전", searchVersionMenu))
-        find.addItem(submenuItem("장절로성구찾기 버전", passageVersionMenu))
+        find.addItem(submenuItem("찾기 기록", searchVersionMenu))
+        find.addItem(submenuItem("장절 찾기 기록", passageVersionMenu))
         find.addItem(item("이전 장", #selector(previousChapter)))
         find.addItem(item("다음 장", #selector(nextChapter)))
         find.addItem(item("이전 책", #selector(previousBook)))
@@ -139,9 +148,9 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 entry.state = model.settings.FontName == entry.title ? .on : .off
             }
         } else if menu === searchVersionMenu {
-            fillVersions(menu, sets: model.settings.SearchVersionSets, reader: #selector(useReaderSearch), pick: #selector(pickSearchSet(_:)), store: { self.searchChoices = $0 })
+            fillFindHistory(menu)
         } else if menu === passageVersionMenu {
-            fillVersions(menu, sets: model.settings.PassageVersionSets, reader: #selector(useReaderPassage), pick: #selector(pickPassageSet(_:)), store: { self.passageChoices = $0 })
+            fillPassageFindHistory(menu)
         } else if menu === historyMenu {
             menu.removeAllItems()
             if model.settings.History.isEmpty {
@@ -158,23 +167,32 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func fillVersions(
-        _ menu: NSMenu,
-        sets: [[String]],
-        reader: Selector,
-        pick: Selector,
-        store: ([[String]]) -> Void
-    ) {
+    private func fillFindHistory(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(item("성경보기 버전들만", reader))
-        let visible = sets.filter { !model.describeVersions($0).isEmpty }
-        store(visible)
+        menu.addItem(item("성경보기 버전들만", #selector(useReaderSearch)))
+        let visible = model.settings.SearchFindHistory.filter { !model.describeFindHistory($0).isEmpty }
+        searchFindChoices = visible
         if !visible.isEmpty {
             menu.addItem(.separator())
-            for (index, set) in visible.enumerated() {
-                let entry = item(model.describeVersions(set), pick)
-                entry.tag = index
-                menu.addItem(entry)
+            for (index, entry) in visible.enumerated() {
+                let choice = item(model.describeFindHistory(entry), #selector(pickSearchFind(_:)))
+                choice.tag = index
+                menu.addItem(choice)
+            }
+        }
+    }
+
+    private func fillPassageFindHistory(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(item("성경보기 버전들만", #selector(useReaderPassage)))
+        let visible = model.settings.PassageFindHistory.filter { !model.describePassageFindHistory($0).isEmpty }
+        passageFindChoices = visible
+        if !visible.isEmpty {
+            menu.addItem(.separator())
+            for (index, entry) in visible.enumerated() {
+                let choice = item(model.describePassageFindHistory(entry), #selector(pickPassageFind(_:)))
+                choice.tag = index
+                menu.addItem(choice)
             }
         }
     }
@@ -201,6 +219,10 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return entry
     }
 
+    private func firstResponderItem(_ title: String, _ action: Selector, key: String) -> NSMenuItem {
+        NSMenuItem(title: title, action: action, keyEquivalent: key)
+    }
+
     @objc private func openDataFolder() { model.openDataFolder() }
     @objc private func copySelection() { model.copySelection() }
     @objc private func focusPassage() { model.focusPassage() }
@@ -221,14 +243,14 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func useReaderSearch() { model.useReaderVersionsForSearch() }
     @objc private func useReaderPassage() { model.useReaderVersionsForPassage() }
 
-    @objc private func pickSearchSet(_ sender: NSMenuItem) {
-        guard searchChoices.indices.contains(sender.tag) else { return }
-        model.applySearchVersionChoice(searchChoices[sender.tag])
+    @objc private func pickSearchFind(_ sender: NSMenuItem) {
+        guard searchFindChoices.indices.contains(sender.tag) else { return }
+        model.applyFindHistory(searchFindChoices[sender.tag])
     }
 
-    @objc private func pickPassageSet(_ sender: NSMenuItem) {
-        guard passageChoices.indices.contains(sender.tag) else { return }
-        model.applyPassageVersionChoice(passageChoices[sender.tag])
+    @objc private func pickPassageFind(_ sender: NSMenuItem) {
+        guard passageFindChoices.indices.contains(sender.tag) else { return }
+        model.applyPassageFindHistory(passageFindChoices[sender.tag])
     }
 
     @objc private func pickHistory(_ sender: NSMenuItem) {

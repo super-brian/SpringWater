@@ -21,11 +21,23 @@ struct PassageSpan: Hashable {
     var endVerse: Int
 }
 
-struct PassageRequest: Hashable {
+struct PassagePart: Hashable {
     var book: BibleBook
     var spans: [PassageSpan]
     var spanLabel: String
     var isSingleVerse: Bool
+}
+
+struct PassageRequest: Hashable {
+    var parts: [PassagePart]
+
+    var isSingleVerse: Bool {
+        parts.count == 1 && parts[0].isSingleVerse
+    }
+
+    var displayLabel: String {
+        parts.map { "\($0.book.korean) \($0.spanLabel)" }.joined(separator: ", ")
+    }
 }
 
 enum PassageParse {
@@ -119,9 +131,11 @@ enum BibleCatalog {
         return books[number - 1]
     }
 
+    private static let maxPassageParts = 10
+    private static let formatHint = "성경절의 입력 형식이 틀렸습니다. 예: 요3:16, Matt. 11:12, 12:28, Luke 17:21"
+
     static func tryParsePassage(_ input: String) -> PassageParse {
         let empty = "성경절을 입력하십시오."
-        let format = "성경절의 입력 형식이 틀렸습니다. 예: 창 12:1-5, 요3:16"
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return .failed(empty)
@@ -130,28 +144,110 @@ enum BibleCatalog {
         if text.count >= 2, text.first == "[", text.last == "]" {
             text = String(text.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        var sawBook = false
+        let chunks = splitPassageChunks(text)
+        if chunks.isEmpty {
+            return .failed(formatHint)
+        }
+        if chunks.count > maxPassageParts {
+            return .failed("성경절은 최대 \(maxPassageParts)개까지 입력할 수 있습니다.")
+        }
+        var parts: [PassagePart] = []
+        var lastBook: BibleBook?
+        for chunk in chunks {
+            switch parseOnePassage(chunk, defaultBook: lastBook) {
+            case .failed(let message):
+                return .failed(message)
+            case .ok(let part):
+                parts.append(part)
+                lastBook = part.book
+            }
+        }
+        return .ok(PassageRequest(parts: parts))
+    }
+
+    private enum OneParse {
+        case ok(PassagePart)
+        case failed(String)
+    }
+
+    private static func parseOnePassage(_ input: String, defaultBook: BibleBook?) -> OneParse {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty {
+            return .failed(formatHint)
+        }
         for alias in aliases {
             guard let restIndex = matchAlias(alias, text: text) else { continue }
-            let rest = String(text[restIndex...]).drop(while: { $0.isWhitespace })
+            let rest = stripAliasTrailer(String(text[restIndex...]))
             if rest.isEmpty { continue }
-            sawBook = true
-            switch tryParseSpec(String(rest), book: alias.book) {
-            case .ok(let request):
-                return .ok(request)
+            switch tryParseSpec(rest, book: alias.book) {
+            case .ok(let part):
+                return .ok(part)
             case .invalid(let message):
                 return .failed(message)
             case .noMatch:
                 continue
             }
         }
-        return .failed(sawBook ? format : format)
+        if let defaultBook {
+            switch tryParseSpec(text, book: defaultBook) {
+            case .ok(let part):
+                return .ok(part)
+            case .invalid(let message):
+                return .failed(message)
+            case .noMatch:
+                break
+            }
+        }
+        return .failed(formatHint)
+    }
+
+    private static func stripAliasTrailer(_ text: String) -> String {
+        var rest = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while rest.hasPrefix(".") {
+            rest = String(rest.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return rest
+    }
+
+    private static func splitPassageChunks(_ text: String) -> [String] {
+        var chunks: [String] = []
+        var start = text.startIndex
+        var index = text.startIndex
+        while index < text.endIndex {
+            if text[index] == "," {
+                let after = text.index(after: index)
+                let rest = String(text[after...].drop(while: \.isWhitespace))
+                if !rest.isEmpty, startsWithBookAlias(rest) || startsWithChapterSpec(rest) {
+                    let piece = String(text[start..<index]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !piece.isEmpty {
+                        chunks.append(piece)
+                    }
+                    start = after
+                    index = after
+                    continue
+                }
+            }
+            index = text.index(after: index)
+        }
+        let last = String(text[start...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !last.isEmpty {
+            chunks.append(last)
+        }
+        return chunks
+    }
+
+    private static func startsWithBookAlias(_ text: String) -> Bool {
+        aliases.contains { matchAlias($0, text: text) != nil }
+    }
+
+    private static func startsWithChapterSpec(_ text: String) -> Bool {
+        fullMatch(text, #"^(\d+)\s*[:\x{FF1A}].*$"#) != nil
     }
 
     private enum Spec {
         case noMatch
         case invalid(String)
-        case ok(PassageRequest)
+        case ok(PassagePart)
     }
 
     private static func tryParseSpec(_ rest: String, book: BibleBook) -> Spec {
@@ -262,8 +358,8 @@ enum BibleCatalog {
         chapter >= 1 && chapter <= book.chapters
     }
 
-    private static func make(_ book: BibleBook, _ spans: [PassageSpan], _ label: String, single: Bool) -> PassageRequest {
-        PassageRequest(book: book, spans: spans, spanLabel: label, isSingleVerse: single)
+    private static func make(_ book: BibleBook, _ spans: [PassageSpan], _ label: String, single: Bool) -> PassagePart {
+        PassagePart(book: book, spans: spans, spanLabel: label, isSingleVerse: single)
     }
 
     private static func fullMatch(_ text: String, _ pattern: String) -> [String]? {
@@ -314,6 +410,9 @@ enum BibleCatalog {
             add(book.korean, book, false)
             add(book.english, book, true)
             add(book.shortEnglish, book, true)
+            if !book.shortEnglish.hasSuffix(".") {
+                add(book.shortEnglish + ".", book, true)
+            }
         }
         add("요한1서", books[61], false)
         add("요한2서", books[62], false)
@@ -321,6 +420,34 @@ enum BibleCatalog {
         add("계시록", books[65], false)
         add("Psalm", books[18], true)
         add("Song of Solomon", books[21], true)
+        let englishExtras: [(Int, [String])] = [
+            (40, ["Mt", "Mat"]),
+            (41, ["Mk", "Mrk"]),
+            (42, ["Lk", "Luk"]),
+            (43, ["Jn", "Jhn"]),
+            (45, ["Ro", "Rom"]),
+            (46, ["1Co", "1 Cor"]),
+            (47, ["2Co", "2 Cor"]),
+            (52, ["1Th", "1 Thess"]),
+            (53, ["2Th", "2 Thess"]),
+            (54, ["1Ti", "1 Tim"]),
+            (55, ["2Ti", "2 Tim"]),
+            (60, ["1Pe", "1 Pet"]),
+            (61, ["2Pe", "2 Pet"]),
+            (62, ["1Jn", "1 John"]),
+            (63, ["2Jn", "2 John"]),
+            (64, ["3Jn", "3 John"]),
+            (66, ["Apoc"]),
+        ]
+        for (number, names) in englishExtras {
+            guard let book = find(number) else { continue }
+            for name in names {
+                add(name, book, true)
+                if !name.hasSuffix(".") {
+                    add(name + ".", book, true)
+                }
+            }
+        }
         list.sort { $0.text.count > $1.text.count }
         return list
     }

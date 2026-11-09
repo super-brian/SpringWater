@@ -33,6 +33,7 @@ final class PaneModel: ObservableObject, Identifiable {
 struct SearchHit: Identifiable {
     let id = UUID()
     let verse: VerseEntry
+    let translationId: String
     let plain: String
     let attributed: AttributedString
 }
@@ -42,8 +43,8 @@ final class SearchModel: ObservableObject {
     @Published var word2 = ""
     @Published var word3 = ""
     @Published var fromBook = 1
-    @Published var toBook = 66
-    @Published var scope: String?
+    @Published var toBook = BibleCatalog.books.count
+    @Published var scope: String? = "all"
     @Published var matchAll = true
     @Published var showVersion = true
     @Published var clearFirst = true
@@ -475,6 +476,7 @@ final class AppModel: ObservableObject {
                     )
                     next.append(SearchHit(
                         verse: hit,
+                        translationId: info.id,
                         plain: heading + " " + hit.text,
                         attributed: VerseFormatter.highlight(
                             heading: heading,
@@ -495,7 +497,7 @@ final class AppModel: ObservableObject {
         search.hits = next
         search.scrollToken += 1
         status = remaining <= 0 ? "Showing the first 3000 verses." : "\(found) verses."
-        rememberSearch(selected.map(\.id))
+        rememberSearchFind(words: terms, versions: selected.map(\.id))
     }
 
     func selectSearchHit(_ hit: SearchHit, shift: Bool, command: Bool) {
@@ -520,7 +522,7 @@ final class AppModel: ObservableObject {
     }
 
     func openSearchHit(_ hit: SearchHit) {
-        openVerse(hit.verse)
+        openVerse(hit.verse, translationId: hit.translationId)
     }
 
     func setSearchScope(_ scope: String?) {
@@ -588,6 +590,28 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func applyFindHistory(_ entry: SearchFindEntry) {
+        guard !translations.isEmpty else { return }
+        if mode != .search {
+            mode = .search
+            searchFocus += 1
+            window?.title = windowTitle
+        }
+        let words = entry.Words
+        search.word1 = words.indices.contains(0) ? words[0] : ""
+        search.word2 = words.indices.contains(1) ? words[1] : ""
+        search.word3 = words.indices.contains(2) ? words[2] : ""
+        search.setChecked(entry.Versions)
+        runSearch()
+    }
+
+    func describeFindHistory(_ entry: SearchFindEntry) -> String {
+        let words = entry.Words.filter { !$0.isEmpty }.joined(separator: ", ")
+        let versions = describeVersions(entry.Versions)
+        if words.isEmpty || versions.isEmpty { return "" }
+        return "\(words) · \(versions)"
+    }
+
     func runPassage() {
         switch BibleCatalog.tryParsePassage(passage.reference) {
         case .failed(let message):
@@ -629,19 +653,61 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func openVerse(_ verse: VerseEntry) {
+    func applyPassageFindHistory(_ entry: PassageFindEntry) {
+        guard !translations.isEmpty else { return }
+        if mode != .passage {
+            enterPassage(resetVersions: false)
+        }
+        passage.reference = entry.Reference
+        passage.setChecked(entry.Versions)
+        runPassage()
+    }
+
+    func describePassageFindHistory(_ entry: PassageFindEntry) -> String {
+        let reference = entry.Reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        let versions = describeVersions(entry.Versions)
+        if reference.isEmpty || versions.isEmpty { return "" }
+        return "\(reference) · \(versions)"
+    }
+
+    func openVerse(_ verse: VerseEntry, translationId: String? = nil) {
         showReader()
+        applyOpenedTranslation(translationId)
         navigate(book: verse.book, chapter: verse.chapter, verse: verse.verse, recordHistory: true, focus: true)
     }
 
     func openVerseLink(_ value: String) {
-        let parts = value.split(separator: ":")
+        var payload = value
+        var translationId: String?
+        if let bar = value.firstIndex(of: "|") {
+            translationId = String(value[..<bar])
+            payload = String(value[value.index(after: bar)...])
+        }
+        let parts = payload.split(separator: ":")
         guard parts.count == 3,
               let book = Int(parts[0]),
               let chapter = Int(parts[1]),
               let verse = Int(parts[2]) else { return }
         showReader()
+        applyOpenedTranslation(translationId)
         navigate(book: book, chapter: chapter, verse: verse, recordHistory: true, focus: true)
+    }
+
+    private func applyOpenedTranslation(_ translationId: String?) {
+        guard let translationId,
+              let resolved = resolvedTranslationId(translationId),
+              !panes.isEmpty else { return }
+        // If that version is already a 성경보기 column, keep every column as-is.
+        if let match = panes.first(where: { $0.translationId?.caseInsensitiveCompare(resolved) == .orderedSame }) {
+            activate(match)
+            return
+        }
+        // Otherwise put it in the first column.
+        let first = panes[0]
+        if first.translationId?.caseInsensitiveCompare(resolved) != .orderedSame {
+            first.translationId = resolved
+        }
+        activate(first)
     }
 
     func openHistory(_ entry: HistoryEntry) {
@@ -1001,7 +1067,7 @@ final class AppModel: ObservableObject {
             passage.body = rendered.text
             passage.bodyToken += 1
             status = rendered.status
-            rememberPassage(columns.map(\.id))
+            rememberPassageFind(reference: passage.reference, versions: columns.map(\.id))
         } catch {
             status = error.localizedDescription
         }
@@ -1036,26 +1102,54 @@ final class AppModel: ObservableObject {
         return result
     }
 
-    private func rememberSearch(_ ids: [String]) {
-        guard !ids.isEmpty else { return }
+    private func rememberSearchFind(words: [String], versions: [String]) {
+        guard !words.isEmpty, !versions.isEmpty else { return }
         mutateSettings { settings in
-            let key = ids.joined(separator: "\n").lowercased()
-            settings.SearchVersionSets.removeAll { $0.joined(separator: "\n").lowercased() == key }
-            settings.SearchVersionSets.insert(ids, at: 0)
+            let versionKey = versions.joined(separator: "\n").lowercased()
+            settings.SearchVersionSets.removeAll { $0.joined(separator: "\n").lowercased() == versionKey }
+            settings.SearchVersionSets.insert(versions, at: 0)
             if settings.SearchVersionSets.count > 20 {
                 settings.SearchVersionSets = Array(settings.SearchVersionSets.prefix(20))
+            }
+
+            let findKey = (words.joined(separator: "\n") + "\n|\n" + versions.joined(separator: "\n")).lowercased()
+            settings.SearchFindHistory.removeAll { entry in
+                let key = (entry.Words.joined(separator: "\n") + "\n|\n" + entry.Versions.joined(separator: "\n")).lowercased()
+                return key == findKey
+            }
+            settings.SearchFindHistory.insert(
+                SearchFindEntry(Words: words, Versions: versions, Started: Date()),
+                at: 0
+            )
+            if settings.SearchFindHistory.count > 20 {
+                settings.SearchFindHistory = Array(settings.SearchFindHistory.prefix(20))
             }
         }
     }
 
-    private func rememberPassage(_ ids: [String]) {
-        guard !ids.isEmpty else { return }
+    private func rememberPassageFind(reference: String, versions: [String]) {
+        let trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !versions.isEmpty else { return }
         mutateSettings { settings in
-            let key = ids.joined(separator: "\n").lowercased()
-            settings.PassageVersionSets.removeAll { $0.joined(separator: "\n").lowercased() == key }
-            settings.PassageVersionSets.insert(ids, at: 0)
+            let versionKey = versions.joined(separator: "\n").lowercased()
+            settings.PassageVersionSets.removeAll { $0.joined(separator: "\n").lowercased() == versionKey }
+            settings.PassageVersionSets.insert(versions, at: 0)
             if settings.PassageVersionSets.count > 20 {
                 settings.PassageVersionSets = Array(settings.PassageVersionSets.prefix(20))
+            }
+
+            let findKey = (trimmed + "\n|\n" + versions.joined(separator: "\n")).lowercased()
+            settings.PassageFindHistory.removeAll { entry in
+                let key = (entry.Reference.trimmingCharacters(in: .whitespacesAndNewlines)
+                    + "\n|\n" + entry.Versions.joined(separator: "\n")).lowercased()
+                return key == findKey
+            }
+            settings.PassageFindHistory.insert(
+                PassageFindEntry(Reference: trimmed, Versions: versions, Started: Date()),
+                at: 0
+            )
+            if settings.PassageFindHistory.count > 20 {
+                settings.PassageFindHistory = Array(settings.PassageFindHistory.prefix(20))
             }
         }
     }

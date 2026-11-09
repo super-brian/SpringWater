@@ -73,16 +73,16 @@ struct SearchPaneView: View {
     private var versionMenu: some View {
         Menu {
             Button("성경보기 버전들만") { model.useReaderVersionsForSearch() }
-            let sets = model.settings.SearchVersionSets.filter { !model.describeVersions($0).isEmpty }
-            if !sets.isEmpty {
+            let finds = model.settings.SearchFindHistory.filter { !model.describeFindHistory($0).isEmpty }
+            if !finds.isEmpty {
                 Divider()
-                ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
-                    Button(model.describeVersions(set)) { model.applySearchVersionChoice(set) }
+                ForEach(Array(finds.enumerated()), id: \.offset) { _, entry in
+                    Button(model.describeFindHistory(entry)) { model.applyFindHistory(entry) }
                 }
             }
         } label: {
             HStack(spacing: 6) {
-                Text("버전 기록")
+                Text("찾기 기록")
                 Image(systemName: "chevron.down").font(.system(size: 9))
             }
             .padding(.horizontal, 8)
@@ -146,7 +146,8 @@ struct SearchPaneView: View {
 
     private func scopeButton(_ title: String, _ scope: String) -> some View {
         Button {
-            model.setSearchScope(search.scope == scope ? nil : scope)
+            // Do not toggle off: if the book range is still 창-계, 전체 must stay selected.
+            model.setSearchScope(scope)
         } label: {
             HStack(spacing: 3) {
                 Image(systemName: search.scope == scope ? "largecircle.fill.circle" : "circle")

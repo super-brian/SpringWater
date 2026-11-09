@@ -95,6 +95,29 @@ public partial class VersePane : UserControl
         _suppress = false;
     }
 
+    public bool SelectTranslation(string translationId)
+    {
+        if (TranslationCombo.ItemsSource is not IEnumerable<TranslationInfo> translations)
+        {
+            return false;
+        }
+
+        var match = translations.FirstOrDefault(item =>
+            item.Id.Equals(translationId, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(TranslationCombo.SelectedItem, match))
+        {
+            return false;
+        }
+
+        TranslationCombo.SelectedItem = match;
+        return true;
+    }
+
     public void SetLocation(int book, int chapter, int verse)
     {
         Book = book;

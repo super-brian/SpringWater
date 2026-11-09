@@ -19,9 +19,8 @@ public partial class PassageView : UserControl
     ];
 
     private static readonly Brush HeadingBrush = Freeze(Color.FromRgb(30, 70, 120));
-    private static readonly Brush NumberBrush = Freeze(Color.FromRgb(26, 58, 138));
 
-    private readonly Dictionary<Run, VerseEntry> _runs = [];
+    private readonly Dictionary<Run, PassageHit> _runs = [];
     private bool _ready;
     private PassageExampleWindow? _example;
 
@@ -30,7 +29,7 @@ public partial class PassageView : UserControl
         InitializeComponent();
     }
 
-    public event EventHandler<VerseEntry>? VerseChosen;
+    public event EventHandler<PassageHit>? VerseChosen;
 
     public event EventHandler<string>? ReferenceSubmitted;
 
@@ -43,6 +42,14 @@ public partial class PassageView : UserControl
     public event EventHandler? ReaderVersionsRequested;
 
     public event EventHandler<IReadOnlyList<string>>? VersionSetRequested;
+
+    public event EventHandler<PassageFindEntry>? FindHistoryRequested;
+
+    public string ReferenceText
+    {
+        get => ReferenceBox.Text;
+        set => ReferenceBox.Text = value ?? "";
+    }
 
     public void EnsureReady(IReadOnlyList<TranslationInfo> translations)
     {
@@ -106,36 +113,55 @@ public partial class PassageView : UserControl
         return string.Join(", ", names);
     }
 
-    public void RebuildVersionMenu(IReadOnlyList<string[]> sets)
+    public void RebuildVersionMenu(IReadOnlyList<PassageFindEntry> finds)
     {
-        FillVersionMenu(VersionMenu.Items, sets);
+        FillFindHistoryMenu(VersionMenu.Items, finds);
     }
 
-    public void FillVersionMenu(ItemCollection items, IReadOnlyList<string[]> sets)
+    public void FillFindHistoryMenu(ItemCollection items, IReadOnlyList<PassageFindEntry> finds)
     {
         items.Clear();
         var reset = new MenuItem { Header = "성경보기 버전들만" };
         reset.Click += (_, _) => ReaderVersionsRequested?.Invoke(this, EventArgs.Empty);
         items.Add(reset);
-        if (sets.Count == 0)
+        if (finds.Count == 0)
         {
             return;
         }
 
         items.Add(new Separator());
-        foreach (var set in sets.Take(20))
+        foreach (var find in finds.Take(20))
         {
-            var label = Describe(set);
+            var label = DescribeFind(find);
             if (label.Length == 0)
             {
                 continue;
             }
 
-            var ids = set;
+            var entry = find;
             var item = new MenuItem { Header = label };
-            item.Click += (_, _) => VersionSetRequested?.Invoke(this, ids);
+            item.Click += (_, _) => FindHistoryRequested?.Invoke(this, entry);
             items.Add(item);
         }
+    }
+
+    public string DescribeFind(PassageFindEntry entry)
+    {
+        var reference = (entry.Reference ?? "").Trim();
+        var versions = Describe(entry.Versions ?? []);
+        if (reference.Length == 0 || versions.Length == 0)
+        {
+            return "";
+        }
+
+        return reference + " · " + versions;
+    }
+
+    public void ApplyFind(PassageFindEntry entry)
+    {
+        ReferenceText = entry.Reference ?? "";
+        SetCheckedIds(entry.Versions ?? []);
+        ReferenceSubmitted?.Invoke(this, ReferenceText);
     }
 
     public string Show(
@@ -154,18 +180,48 @@ public partial class PassageView : UserControl
             TextAlignment = TextAlignment.Left,
         };
 
-        var shown = 0;
+        var totalShown = 0;
         var truncated = false;
-        foreach (var column in columns)
+        for (var columnIndex = 0; columnIndex < columns.Count; columnIndex++)
         {
-            var verses = Collect(cache.Get(column.Info), request);
-            if (verses.Count >= VerseLimit)
+            var column = columns[columnIndex];
+            var bible = cache.Get(column.Info);
+            PassagePart? previousPart = null;
+            Paragraph? openParagraph = null;
+            foreach (var part in request.Parts)
             {
-                truncated = true;
+                var remaining = Math.Max(0, VerseLimit - totalShown);
+                var verses = Collect(bible, part, remaining);
+                if (totalShown + verses.Count >= VerseLimit)
+                {
+                    truncated = true;
+                }
+
+                totalShown += verses.Count;
+                var adjacent = previousPart is not null && AreAdjacent(previousPart, part);
+                if (adjacent && openParagraph is not null)
+                {
+                    AppendVerses(openParagraph, verses, column.Info.Id);
+                }
+                else
+                {
+                    var isFirstInColumn = openParagraph is null;
+                    var top = isFirstInColumn && columnIndex > 0 ? 28 : (isFirstInColumn ? 4 : 14);
+                    openParagraph = BuildParagraph(verses, column.Info.Id, column.ShortName, part, settings, top, 4);
+                    document.Blocks.Add(openParagraph);
+                }
+
+                previousPart = part;
+                if (truncated)
+                {
+                    break;
+                }
             }
 
-            shown += verses.Count;
-            document.Blocks.Add(BuildParagraph(verses, column.ShortName, request, settings));
+            if (truncated)
+            {
+                break;
+            }
         }
 
         ReferenceBox.FontFamily = family;
@@ -177,28 +233,48 @@ public partial class PassageView : UserControl
             return "번역판을 선택하십시오.";
         }
 
-        var label = $"{request.Book.Korean} {request.SpanLabel}";
+        var label = request.DisplayLabel;
         return truncated ? $"{label}  앞부분 {VerseLimit}절만 표시합니다." : label;
     }
 
     private Paragraph BuildParagraph(
         IReadOnlyList<VerseEntry> verses,
+        string translationId,
         string shortName,
-        PassageRequest request,
-        AppSettings settings)
+        PassagePart part,
+        AppSettings settings,
+        double marginTop,
+        double marginBottom)
     {
-        var paragraph = new Paragraph { Margin = new Thickness(0, 4, 0, 16) };
-        paragraph.Inlines.Add(new Run(Heading(request, shortName, settings) + " ")
+        var paragraph = new Paragraph { Margin = new Thickness(0, marginTop, 0, marginBottom) };
+        var rowHit = new PassageHit
+        {
+            Verse = verses.Count > 0 ? verses[0] : PlaceholderVerse(part),
+            TranslationId = translationId,
+        };
+        var heading = new Run(Heading(part, shortName, settings) + " ")
         {
             Foreground = HeadingBrush,
-        });
+        };
+        _runs[heading] = rowHit;
+        paragraph.Inlines.Add(heading);
 
         if (verses.Count == 0)
         {
-            paragraph.Inlines.Add(new Run("해당하는 절이 없습니다."));
+            var empty = new Run("해당하는 절이 없습니다.");
+            _runs[empty] = rowHit;
+            paragraph.Inlines.Add(empty);
             return paragraph;
         }
 
+        AppendVerses(paragraph, verses, translationId);
+        return paragraph;
+    }
+
+    private void AppendVerses(Paragraph paragraph, IReadOnlyList<VerseEntry> verses, string translationId)
+    {
+        var hasContent = paragraph.Inlines.Count > 0 &&
+            paragraph.Inlines.LastInline is not LineBreak;
         var chapter = 0;
         foreach (var verse in verses)
         {
@@ -207,29 +283,53 @@ public partial class PassageView : UserControl
                 paragraph.Inlines.Add(new LineBreak());
                 paragraph.Inlines.Add(new LineBreak());
             }
-            else if (chapter != 0)
+            else if (chapter != 0 || hasContent)
             {
                 paragraph.Inlines.Add(new Run(" "));
             }
 
             chapter = verse.Chapter;
-            var number = new Run("[" + verse.Verse + "]") { Foreground = NumberBrush };
+            hasContent = true;
+            var hit = new PassageHit { Verse = verse, TranslationId = translationId };
             var body = new Run(Clean(verse.Text));
-            _runs[number] = verse;
-            _runs[body] = verse;
-            paragraph.Inlines.Add(number);
+            _runs[body] = hit;
             paragraph.Inlines.Add(body);
         }
-
-        return paragraph;
     }
 
-    private static List<VerseEntry> Collect(TranslationBible bible, PassageRequest request)
+    private static bool AreAdjacent(PassagePart left, PassagePart right)
+    {
+        if (left.Book.Number != right.Book.Number)
+        {
+            return false;
+        }
+
+        if (left.Spans.Count == 0 || right.Spans.Count == 0)
+        {
+            return false;
+        }
+
+        var last = left.Spans[^1];
+        var first = right.Spans[0];
+        if (last.EndVerse <= 0 || first.StartVerse <= 0)
+        {
+            return false;
+        }
+
+        return last.Chapter == first.Chapter && first.StartVerse == last.EndVerse + 1;
+    }
+
+    private static List<VerseEntry> Collect(TranslationBible bible, PassagePart part, int limit)
     {
         var verses = new List<VerseEntry>();
-        foreach (var span in request.Spans)
+        if (limit <= 0)
         {
-            foreach (var verse in bible.GetChapter(request.Book.Number, span.Chapter))
+            return verses;
+        }
+
+        foreach (var span in part.Spans)
+        {
+            foreach (var verse in bible.GetChapter(part.Book.Number, span.Chapter))
             {
                 if (verse.Verse < span.StartVerse)
                 {
@@ -242,7 +342,7 @@ public partial class PassageView : UserControl
                 }
 
                 verses.Add(verse);
-                if (verses.Count >= VerseLimit)
+                if (verses.Count >= limit)
                 {
                     return verses;
                 }
@@ -252,11 +352,24 @@ public partial class PassageView : UserControl
         return verses;
     }
 
-    private static string Heading(PassageRequest request, string shortName, AppSettings settings)
+    private static VerseEntry PlaceholderVerse(PassagePart part)
+    {
+        var span = part.Spans.Count > 0 ? part.Spans[0] : new PassageSpan(1, 1, 1);
+        return new VerseEntry
+        {
+            Book = part.Book.Number,
+            Abbr = part.Book.Abbr,
+            Chapter = span.Chapter,
+            Verse = Math.Max(1, span.StartVerse),
+            Text = string.Empty,
+        };
+    }
+
+    private static string Heading(PassagePart part, string shortName, AppSettings settings)
     {
         var body = settings.ShowBookName
-            ? request.Book.Abbr + " " + request.SpanLabel
-            : request.SpanLabel;
+            ? part.Book.Abbr + " " + part.SpanLabel
+            : part.SpanLabel;
         if (settings.ShowVersionName && !string.IsNullOrWhiteSpace(shortName))
         {
             return "(" + body + ", " + shortName + ")";
@@ -313,9 +426,9 @@ public partial class PassageView : UserControl
             return;
         }
 
-        if (pointer?.Parent is Run run && _runs.TryGetValue(run, out var verse))
+        if (pointer?.Parent is Run run && _runs.TryGetValue(run, out var hit))
         {
-            VerseChosen?.Invoke(this, verse);
+            VerseChosen?.Invoke(this, hit);
         }
     }
 

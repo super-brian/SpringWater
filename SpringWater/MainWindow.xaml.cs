@@ -39,22 +39,26 @@ public partial class MainWindow : Window, IBibleHost
         InitializeComponent();
         SetModeTitle();
         SearchPanel.StatusChanged += (_, text) => StatusText.Text = text;
-        SearchPanel.VerseChosen += (_, verse) =>
+        SearchPanel.VerseChosen += (_, hit) =>
         {
             ShowReader();
-            NavigateTo(verse.Book, verse.Chapter, verse.Verse);
+            ApplyOpenedTranslation(hit.TranslationId);
+            NavigateTo(hit.Verse.Book, hit.Verse.Chapter, hit.Verse.Verse);
         };
-        PassagePanel.VerseChosen += (_, verse) =>
+        PassagePanel.VerseChosen += (_, hit) =>
         {
             ShowReader();
-            NavigateTo(verse.Book, verse.Chapter, verse.Verse);
+            ApplyOpenedTranslation(hit.TranslationId);
+            NavigateTo(hit.Verse.Book, hit.Verse.Chapter, hit.Verse.Verse);
         };
         PassagePanel.ReferenceSubmitted += (_, text) => GoToReference(text);
         PassagePanel.ReaderVersionsRequested += (_, _) => ApplyPassageVersionChoice(ReaderVersionIds());
         PassagePanel.VersionSetRequested += (_, ids) => ApplyPassageVersionChoice(ids);
+        PassagePanel.FindHistoryRequested += (_, entry) => ApplyPassageFind(entry);
         SearchPanel.ReaderVersionsRequested += (_, _) => ApplySearchVersionChoice(ReaderVersionIds());
         SearchPanel.VersionSetRequested += (_, ids) => ApplySearchVersionChoice(ids);
-        SearchPanel.VersionsSearched += (_, ids) => RememberSearchVersions(ids);
+        SearchPanel.FindHistoryRequested += (_, entry) => ApplySearchFind(entry);
+        SearchPanel.FindRecorded += (_, entry) => RememberSearchFind(entry);
         OldBookCombo.ItemsSource = BibleCatalog.Books.Where(book => book.Number <= 39).ToList();
         NewBookCombo.ItemsSource = BibleCatalog.Books.Where(book => book.Number >= 40).ToList();
 
@@ -85,10 +89,12 @@ public partial class MainWindow : Window, IBibleHost
             : $"Loaded {_translations.Count} translations from {folder}";
         _settings.PassageVersionSets ??= [];
         _settings.SearchVersionSets ??= [];
+        _settings.SearchFindHistory ??= [];
+        _settings.PassageFindHistory ??= [];
         PassagePanel.EnsureReady(_translations);
         SearchPanel.EnsureReady(_translations);
-        RebuildPassageVersionMenu();
-        RebuildSearchVersionMenu();
+        RebuildPassageFindMenu();
+        RebuildSearchFindMenu();
         UpdateModeButtons();
     }
 
@@ -362,6 +368,29 @@ public partial class MainWindow : Window, IBibleHost
     private VersePane ActivePane()
     {
         return _activePane ?? _panes.First();
+    }
+
+    private void ApplyOpenedTranslation(string translationId)
+    {
+        if (string.IsNullOrWhiteSpace(translationId) || _panes.Count == 0)
+        {
+            return;
+        }
+
+        // If that version is already a 성경보기 column, keep every column as-is.
+        var match = _panes.FirstOrDefault(pane =>
+            pane.SelectedTranslationId is string id &&
+            id.Equals(translationId, StringComparison.OrdinalIgnoreCase));
+        if (match is not null)
+        {
+            SetActivePane(match);
+            return;
+        }
+
+        // Otherwise put it in the first column.
+        var first = _panes[0];
+        first.SelectTranslation(translationId);
+        SetActivePane(first);
     }
 
     private void SetActivePane(VersePane pane)
@@ -969,7 +998,7 @@ public partial class MainWindow : Window, IBibleHost
             Mouse.OverrideCursor = null;
         }
 
-        RememberPassageVersions(columns.Select(column => column.Info.Id).ToArray());
+        RememberPassageFind(PassagePanel.ReferenceText, columns.Select(column => column.Info.Id).ToArray());
     }
 
     private void PassageMode_OnClick(object sender, RoutedEventArgs e)
@@ -1042,31 +1071,66 @@ public partial class MainWindow : Window, IBibleHost
         }
     }
 
-    private void RememberSearchVersions(IReadOnlyList<string> ids)
+    private void RememberSearchFind(SearchFindEntry entry)
     {
-        if (ids.Count == 0)
+        var words = entry.Words?.Where(word => word.Length > 0).ToList() ?? [];
+        var versions = entry.Versions?.Where(id => id.Length > 0).ToList() ?? [];
+        if (words.Count == 0 || versions.Count == 0)
         {
             return;
         }
 
         _settings.SearchVersionSets ??= [];
-        var key = string.Join("\n", ids);
+        var versionKey = string.Join("\n", versions);
         _settings.SearchVersionSets.RemoveAll(set =>
-            string.Join("\n", set).Equals(key, StringComparison.OrdinalIgnoreCase));
-        _settings.SearchVersionSets.Insert(0, ids.ToArray());
+            string.Join("\n", set).Equals(versionKey, StringComparison.OrdinalIgnoreCase));
+        _settings.SearchVersionSets.Insert(0, versions.ToArray());
         if (_settings.SearchVersionSets.Count > 20)
         {
             _settings.SearchVersionSets.RemoveRange(20, _settings.SearchVersionSets.Count - 20);
         }
 
-        Dispatcher.BeginInvoke(new Action(RebuildSearchVersionMenu));
+        _settings.SearchFindHistory ??= [];
+        var findKey = string.Join("\n", words) + "\n|\n" + string.Join("\n", versions);
+        _settings.SearchFindHistory.RemoveAll(item =>
+        {
+            var key = string.Join("\n", item.Words ?? []) + "\n|\n" + string.Join("\n", item.Versions ?? []);
+            return key.Equals(findKey, StringComparison.OrdinalIgnoreCase);
+        });
+        _settings.SearchFindHistory.Insert(0, new SearchFindEntry
+        {
+            Words = words,
+            Versions = versions,
+            Started = entry.Started ?? DateTime.Now,
+        });
+        if (_settings.SearchFindHistory.Count > 20)
+        {
+            _settings.SearchFindHistory.RemoveRange(20, _settings.SearchFindHistory.Count - 20);
+        }
+
+        Dispatcher.BeginInvoke(new Action(RebuildSearchFindMenu));
     }
 
-    private void RebuildSearchVersionMenu()
+    private void ApplySearchFind(SearchFindEntry entry)
     {
-        var sets = _settings.SearchVersionSets ?? [];
-        SearchPanel.RebuildVersionMenu(sets);
-        SearchPanel.FillVersionMenu(SearchVersionMenu.Items, sets);
+        if (_translations.Count == 0)
+        {
+            return;
+        }
+
+        if (!_searchOpen)
+        {
+            Search_OnClick(this, new RoutedEventArgs());
+        }
+
+        SearchPanel.ApplyFind(entry);
+    }
+
+    private void RebuildSearchFindMenu()
+    {
+        var finds = _settings.SearchFindHistory ?? [];
+        SearchPanel.RebuildVersionMenu(finds);
+        SearchPanel.FillFindHistoryMenu(SearchVersionMenu.Items, finds);
     }
 
     private void ApplyPreferredPassageVersions()
@@ -1097,32 +1161,66 @@ public partial class MainWindow : Window, IBibleHost
         }
     }
 
-    private void RememberPassageVersions(IReadOnlyList<string> ids)
+    private void RememberPassageFind(string reference, IReadOnlyList<string> ids)
     {
-        if (ids.Count == 0)
+        var trimmed = (reference ?? "").Trim();
+        var versions = ids.Where(id => id.Length > 0).ToList();
+        if (trimmed.Length == 0 || versions.Count == 0)
         {
             return;
         }
 
         _settings.PassageVersionSets ??= [];
-        var ordered = PassagePanel.SelectedTranslations().Select(info => info.Id).ToArray();
-        var key = string.Join("\n", ordered);
+        var versionKey = string.Join("\n", versions);
         _settings.PassageVersionSets.RemoveAll(set =>
-            string.Join("\n", set).Equals(key, StringComparison.OrdinalIgnoreCase));
-        _settings.PassageVersionSets.Insert(0, ordered);
+            string.Join("\n", set).Equals(versionKey, StringComparison.OrdinalIgnoreCase));
+        _settings.PassageVersionSets.Insert(0, versions.ToArray());
         if (_settings.PassageVersionSets.Count > 20)
         {
             _settings.PassageVersionSets.RemoveRange(20, _settings.PassageVersionSets.Count - 20);
         }
 
-        Dispatcher.BeginInvoke(new Action(RebuildPassageVersionMenu));
+        _settings.PassageFindHistory ??= [];
+        var findKey = trimmed + "\n|\n" + string.Join("\n", versions);
+        _settings.PassageFindHistory.RemoveAll(item =>
+        {
+            var key = (item.Reference ?? "").Trim() + "\n|\n" + string.Join("\n", item.Versions ?? []);
+            return key.Equals(findKey, StringComparison.OrdinalIgnoreCase);
+        });
+        _settings.PassageFindHistory.Insert(0, new PassageFindEntry
+        {
+            Reference = trimmed,
+            Versions = versions,
+            Started = DateTime.Now,
+        });
+        if (_settings.PassageFindHistory.Count > 20)
+        {
+            _settings.PassageFindHistory.RemoveRange(20, _settings.PassageFindHistory.Count - 20);
+        }
+
+        Dispatcher.BeginInvoke(new Action(RebuildPassageFindMenu));
     }
 
-    private void RebuildPassageVersionMenu()
+    private void ApplyPassageFind(PassageFindEntry entry)
     {
-        var sets = _settings.PassageVersionSets ?? [];
-        PassagePanel.RebuildVersionMenu(sets);
-        PassagePanel.FillVersionMenu(PassageVersionMenu.Items, sets);
+        if (_translations.Count == 0)
+        {
+            return;
+        }
+
+        if (!_passageOpen)
+        {
+            EnterPassageMode(resetVersions: false);
+        }
+
+        PassagePanel.ApplyFind(entry);
+    }
+
+    private void RebuildPassageFindMenu()
+    {
+        var finds = _settings.PassageFindHistory ?? [];
+        PassagePanel.RebuildVersionMenu(finds);
+        PassagePanel.FillFindHistoryMenu(PassageVersionMenu.Items, finds);
     }
 
     private string DescribePassageVersions(IReadOnlyList<string> ids)
