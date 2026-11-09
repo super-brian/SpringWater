@@ -25,60 +25,105 @@ enum PassageRenderer {
         let font = Theme.nsFont(settings.FontName, size: settings.FontSize)
         let result = NSMutableAttributedString()
         var truncated = false
-        for (index, info) in columns.enumerated() {
-            let verses = try collect(cache.get(info), request)
-            if verses.count >= verseLimit { truncated = true }
-            if index > 0 {
-                result.append(NSAttributedString(string: "\n", attributes: [.font: font]))
+        var totalShown = 0
+        for (columnIndex, info) in columns.enumerated() {
+            if columnIndex > 0 {
+                result.append(NSAttributedString(string: "\n\n\n", attributes: [.font: font]))
             }
-            result.append(run(heading(request, info.shortName, settings) + " ", font: font, color: Theme.nsHeading, verse: nil))
-            if verses.isEmpty {
-                result.append(run("해당하는 절이 없습니다.", font: font, color: .labelColor, verse: nil))
-                continue
-            }
-            var chapter = 0
-            for verse in verses {
-                if chapter != 0 && verse.chapter != chapter {
+            let bible = try cache.get(info)
+            var previousPart: PassagePart?
+            for part in request.parts {
+                let remaining = max(0, verseLimit - totalShown)
+                let verses = collect(bible, part, limit: remaining)
+                if totalShown + verses.count >= verseLimit { truncated = true }
+                totalShown += verses.count
+                let adjacent = previousPart.map { areAdjacent($0, part) } ?? false
+                if let previousPart, !adjacent {
                     result.append(NSAttributedString(string: "\n\n", attributes: [.font: font]))
-                } else if chapter != 0 {
+                } else if previousPart != nil, adjacent, !verses.isEmpty {
                     result.append(NSAttributedString(string: " ", attributes: [.font: font]))
                 }
-                chapter = verse.chapter
-                let link = "\(verse.book):\(verse.chapter):\(verse.verse)"
-                result.append(run("[\(verse.verse)]", font: font, color: Theme.nsNumber, verse: link))
-                result.append(run(clean(verse.text), font: font, color: .textColor, verse: link))
+                let rowLink = verseLink(info.id, verses.first ?? placeholderVerse(part))
+                if !adjacent {
+                    result.append(run(heading(part, info.shortName, settings) + " ", font: font, color: Theme.nsHeading, verse: rowLink))
+                }
+                if verses.isEmpty {
+                    if !adjacent {
+                        result.append(run("해당하는 절이 없습니다.", font: font, color: .labelColor, verse: rowLink))
+                    }
+                    previousPart = part
+                    continue
+                }
+                var chapter = 0
+                for verse in verses {
+                    if chapter != 0 && verse.chapter != chapter {
+                        result.append(NSAttributedString(string: "\n\n", attributes: [.font: font]))
+                    } else if chapter != 0 {
+                        result.append(NSAttributedString(string: " ", attributes: [.font: font]))
+                    }
+                    chapter = verse.chapter
+                    let link = verseLink(info.id, verse)
+                    result.append(run(clean(verse.text), font: font, color: .textColor, verse: link))
+                }
+                previousPart = part
+                if truncated { break }
             }
+            if truncated { break }
         }
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 3
-        style.paragraphSpacing = 14
+        style.paragraphSpacing = 0
         if result.length > 0 {
             result.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: result.length))
         }
-        let label = "\(request.book.korean) \(request.spanLabel)"
+        let label = request.displayLabel
         let status = truncated ? "\(label)  앞부분 \(verseLimit)절만 표시합니다." : label
         return Result(text: result, status: status)
     }
 
-    private static func collect(_ bible: TranslationBible, _ request: PassageRequest) -> [VerseEntry] {
+    private static func areAdjacent(_ left: PassagePart, _ right: PassagePart) -> Bool {
+        guard left.book.number == right.book.number else { return false }
+        guard let last = left.spans.last, let first = right.spans.first else { return false }
+        if last.endVerse <= 0 || first.startVerse <= 0 { return false }
+        if last.chapter != first.chapter { return false }
+        return first.startVerse == last.endVerse + 1
+    }
+
+    private static func collect(_ bible: TranslationBible, _ part: PassagePart, limit: Int) -> [VerseEntry] {
+        if limit <= 0 { return [] }
         var verses: [VerseEntry] = []
-        for span in request.spans {
-            for verse in bible.chapter(request.book.number, span.chapter) {
+        for span in part.spans {
+            for verse in bible.chapter(part.book.number, span.chapter) {
                 if verse.verse < span.startVerse { continue }
                 if span.endVerse > 0 && verse.verse > span.endVerse { continue }
                 verses.append(verse)
-                if verses.count >= verseLimit { return verses }
+                if verses.count >= limit { return verses }
             }
         }
         return verses
     }
 
-    private static func heading(_ request: PassageRequest, _ shortName: String, _ settings: AppSettings) -> String {
-        let body = settings.ShowBookName ? request.book.abbr + " " + request.spanLabel : request.spanLabel
+    private static func heading(_ part: PassagePart, _ shortName: String, _ settings: AppSettings) -> String {
+        let body = settings.ShowBookName ? part.book.abbr + " " + part.spanLabel : part.spanLabel
         if settings.ShowVersionName && !shortName.isEmpty {
             return "(\(body), \(shortName))"
         }
         return "(\(body))"
+    }
+
+    private static func verseLink(_ translationId: String, _ verse: VerseEntry) -> String {
+        "\(translationId)|\(verse.book):\(verse.chapter):\(verse.verse)"
+    }
+
+    private static func placeholderVerse(_ part: PassagePart) -> VerseEntry {
+        let span = part.spans.first
+        return VerseEntry(
+            book: part.book.number,
+            abbr: part.book.abbr,
+            chapter: span?.chapter ?? 1,
+            verse: max(1, span?.startVerse ?? 1),
+            text: ""
+        )
     }
 
     private static func clean(_ text: String) -> String {
@@ -136,7 +181,7 @@ struct PassagePaneView: View {
             }
             .padding(.horizontal, 8)
             HStack(spacing: 8) {
-                TextField("예: 요3:16, 창 12:1-5, 창 12:5-13:3", text: $passage.reference)
+                TextField("예: 요3:16, Matt. 11:12, 12:28, Luke 17:21", text: $passage.reference)
                     .font(Theme.font(model.settings.FontName, size: model.settings.FontSize))
                     .focused($referenceFocused)
                     .onSubmit { model.runPassage() }
@@ -163,16 +208,16 @@ struct PassagePaneView: View {
     private var versionMenu: some View {
         Menu {
             Button("성경보기 버전들만") { model.useReaderVersionsForPassage() }
-            let sets = model.settings.PassageVersionSets.filter { !model.describeVersions($0).isEmpty }
-            if !sets.isEmpty {
+            let finds = model.settings.PassageFindHistory.filter { !model.describePassageFindHistory($0).isEmpty }
+            if !finds.isEmpty {
                 Divider()
-                ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
-                    Button(model.describeVersions(set)) { model.applyPassageVersionChoice(set) }
+                ForEach(Array(finds.enumerated()), id: \.offset) { _, entry in
+                    Button(model.describePassageFindHistory(entry)) { model.applyPassageFindHistory(entry) }
                 }
             }
         } label: {
             HStack(spacing: 6) {
-                Text("버전 기록")
+                Text("찾기 기록")
                 Image(systemName: "chevron.down").font(.system(size: 9))
             }
             .padding(.horizontal, 8)

@@ -22,6 +22,24 @@ public sealed class HistoryEntry
     public List<HistoryColumn> Columns { get; set; } = [];
 }
 
+public sealed class SearchFindEntry
+{
+    public List<string> Words { get; set; } = [];
+
+    public List<string> Versions { get; set; } = [];
+
+    public DateTime? Started { get; set; }
+}
+
+public sealed class PassageFindEntry
+{
+    public string Reference { get; set; } = "";
+
+    public List<string> Versions { get; set; } = [];
+
+    public DateTime? Started { get; set; }
+}
+
 public sealed class AppSettings
 {
     public int PaneCount { get; set; } = 4;
@@ -55,6 +73,10 @@ public sealed class AppSettings
     public List<string[]> PassageVersionSets { get; set; } = [];
 
     public List<string[]> SearchVersionSets { get; set; } = [];
+
+    public List<SearchFindEntry> SearchFindHistory { get; set; } = [];
+
+    public List<PassageFindEntry> PassageFindHistory { get; set; } = [];
 
     public double? WindowLeft { get; set; }
 

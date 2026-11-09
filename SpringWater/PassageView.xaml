@@ -26,7 +26,7 @@
                     <MenuItem x:Name="VersionMenu" Padding="8,3">
                         <MenuItem.Header>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="버전 기록" VerticalAlignment="Center" />
+                                <TextBlock Text="찾기 기록" VerticalAlignment="Center" />
                                 <TextBlock Text="&#xE70D;"
                                            FontFamily="Segoe MDL2 Assets"
                                            FontSize="10"
@@ -54,7 +54,7 @@
                         Click="Go_OnClick" />
                 <TextBox x:Name="ReferenceBox"
                          VerticalContentAlignment="Center"
-                         ToolTip="예: 요3:16, 창 12:1-5, 창 12:5-13:3"
+                         ToolTip="예: 요3:16, Matt. 11:12, 12:28, Luke 17:21"
                          KeyDown="Reference_OnKeyDown" />
             </DockPanel>
         </StackPanel>

@@ -26,17 +26,20 @@ public partial class SearchView : UserControl
         ToBook.ItemsSource = BibleCatalog.Books;
         FromBook.SelectedIndex = 0;
         ToBook.SelectedIndex = BibleCatalog.Books.Count - 1;
+        SyncScope();
     }
 
     public event EventHandler<string>? StatusChanged;
 
-    public event EventHandler<VerseEntry>? VerseChosen;
+    public event EventHandler<PassageHit>? VerseChosen;
 
     public event EventHandler? ReaderVersionsRequested;
 
     public event EventHandler<IReadOnlyList<string>>? VersionSetRequested;
 
-    public event EventHandler<IReadOnlyList<string>>? VersionsSearched;
+    public event EventHandler<SearchFindEntry>? FindHistoryRequested;
+
+    public event EventHandler<SearchFindEntry>? FindRecorded;
 
     public void EnsureReady(IReadOnlyList<TranslationInfo> translations)
     {
@@ -86,36 +89,58 @@ public partial class SearchView : UserControl
         return string.Join(", ", names);
     }
 
-    public void RebuildVersionMenu(IReadOnlyList<string[]> sets)
+    public void RebuildVersionMenu(IReadOnlyList<SearchFindEntry> finds)
     {
-        FillVersionMenu(VersionMenu.Items, sets);
+        FillFindHistoryMenu(VersionMenu.Items, finds);
     }
 
-    public void FillVersionMenu(ItemCollection items, IReadOnlyList<string[]> sets)
+    public void FillFindHistoryMenu(ItemCollection items, IReadOnlyList<SearchFindEntry> finds)
     {
         items.Clear();
         var reset = new MenuItem { Header = "성경보기 버전들만" };
         reset.Click += (_, _) => ReaderVersionsRequested?.Invoke(this, EventArgs.Empty);
         items.Add(reset);
-        if (sets.Count == 0)
+        if (finds.Count == 0)
         {
             return;
         }
 
         items.Add(new Separator());
-        foreach (var set in sets.Take(20))
+        foreach (var find in finds.Take(20))
         {
-            var label = Describe(set);
+            var label = DescribeFind(find);
             if (label.Length == 0)
             {
                 continue;
             }
 
-            var ids = set;
+            var entry = find;
             var item = new MenuItem { Header = label };
-            item.Click += (_, _) => VersionSetRequested?.Invoke(this, ids);
+            item.Click += (_, _) => FindHistoryRequested?.Invoke(this, entry);
             items.Add(item);
         }
+    }
+
+    public string DescribeFind(SearchFindEntry entry)
+    {
+        var words = string.Join(", ", (entry.Words ?? []).Where(word => word.Length > 0));
+        var versions = Describe(entry.Versions ?? []);
+        if (words.Length == 0 || versions.Length == 0)
+        {
+            return "";
+        }
+
+        return words + " · " + versions;
+    }
+
+    public void ApplyFind(SearchFindEntry entry)
+    {
+        var words = entry.Words ?? [];
+        Word1.Text = words.Count > 0 ? words[0] : "";
+        Word2.Text = words.Count > 1 ? words[1] : "";
+        Word3.Text = words.Count > 2 ? words[2] : "";
+        SetCheckedIds(entry.Versions ?? []);
+        RunSearch();
     }
 
     public bool HasTerms()
@@ -161,14 +186,12 @@ public partial class SearchView : UserControl
 
     private void Scope_OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not RadioButton { IsChecked: true } button)
+        // Keep normal radio behavior. If the range is still 창-계, unchecking
+        // 전체 would leave a full-Bible range with no scope selected.
+        if (sender is RadioButton { IsChecked: true })
         {
-            return;
+            e.Handled = true;
         }
-
-        button.IsChecked = false;
-        e.Handled = true;
-        SyncScope();
     }
 
     private void Scope_OnChecked(object sender, RoutedEventArgs e)
@@ -325,7 +348,7 @@ public partial class SearchView : UserControl
                 var hits = _cache.Get(info).Search(terms, matchAll, fromBook.Number, toBook.Number, remaining);
                 foreach (var hit in hits)
                 {
-                    ResultsPanel.Children.Add(CreateHit(hit, info.ShortName, showVersion, terms, gap));
+                    ResultsPanel.Children.Add(CreateHit(hit, info.Id, info.ShortName, showVersion, terms, gap));
                 }
 
                 found += hits.Count;
@@ -346,7 +369,12 @@ public partial class SearchView : UserControl
         StatusChanged?.Invoke(this, remaining <= 0
             ? $"Showing the first {HitLimit} verses."
             : $"{found} verses.");
-        VersionsSearched?.Invoke(this, selected.Select(info => info.Id).ToArray());
+        FindRecorded?.Invoke(this, new SearchFindEntry
+        {
+            Words = terms.ToList(),
+            Versions = selected.Select(info => info.Id).ToList(),
+            Started = DateTime.Now,
+        });
     }
 
     public IReadOnlyList<string> SelectedLines()
@@ -354,12 +382,13 @@ public partial class SearchView : UserControl
         return _hits.Where(hit => hit.Selected).Select(hit => hit.Plain).ToList();
     }
 
-    private TextBlock CreateHit(VerseEntry hit, string shortName, bool showVersion, IReadOnlyList<string> terms, double gap)
+    private TextBlock CreateHit(VerseEntry hit, string translationId, string shortName, bool showVersion, IReadOnlyList<string> terms, double gap)
     {
         var heading = VerseFormatter.Heading(hit, showBook: true, showVersion, showVersion ? shortName : null);
         var row = new HitRow
         {
             Verse = hit,
+            TranslationId = translationId,
             Plain = heading + " " + hit.Text,
         };
         var block = new TextBlock
@@ -394,7 +423,11 @@ public partial class SearchView : UserControl
 
         if (e.ClickCount >= 2)
         {
-            VerseChosen?.Invoke(this, row.Verse);
+            VerseChosen?.Invoke(this, new PassageHit
+            {
+                Verse = row.Verse,
+                TranslationId = row.TranslationId,
+            });
             e.Handled = true;
             return;
         }
@@ -461,6 +494,8 @@ public partial class SearchView : UserControl
     private sealed class HitRow
     {
         public required VerseEntry Verse { get; init; }
+
+        public required string TranslationId { get; init; }
 
         public required string Plain { get; init; }
 

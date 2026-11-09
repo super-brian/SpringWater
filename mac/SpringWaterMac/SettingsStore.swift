@@ -52,6 +52,82 @@ struct HistoryEntry: Codable, Equatable {
     }
 }
 
+struct SearchFindEntry: Codable, Equatable {
+    var Words: [String] = []
+    var Versions: [String] = []
+    var Started: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case Words, Versions, Started
+    }
+
+    init(Words: [String] = [], Versions: [String] = [], Started: Date? = nil) {
+        self.Words = Words
+        self.Versions = Versions
+        self.Started = Started
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        Words = try container.decodeIfPresent([String].self, forKey: .Words) ?? []
+        Versions = try container.decodeIfPresent([String].self, forKey: .Versions) ?? []
+        if let raw = try? container.decode(String.self, forKey: .Started) {
+            Started = DateParsing.parse(raw)
+        } else {
+            Started = nil
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(Words, forKey: .Words)
+        try container.encode(Versions, forKey: .Versions)
+        if let Started {
+            try container.encode(DateParsing.format(Started), forKey: .Started)
+        } else {
+            try container.encodeNil(forKey: .Started)
+        }
+    }
+}
+
+struct PassageFindEntry: Codable, Equatable {
+    var Reference: String = ""
+    var Versions: [String] = []
+    var Started: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case Reference, Versions, Started
+    }
+
+    init(Reference: String = "", Versions: [String] = [], Started: Date? = nil) {
+        self.Reference = Reference
+        self.Versions = Versions
+        self.Started = Started
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        Reference = try container.decodeIfPresent(String.self, forKey: .Reference) ?? ""
+        Versions = try container.decodeIfPresent([String].self, forKey: .Versions) ?? []
+        if let raw = try? container.decode(String.self, forKey: .Started) {
+            Started = DateParsing.parse(raw)
+        } else {
+            Started = nil
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(Reference, forKey: .Reference)
+        try container.encode(Versions, forKey: .Versions)
+        if let Started {
+            try container.encode(DateParsing.format(Started), forKey: .Started)
+        } else {
+            try container.encodeNil(forKey: .Started)
+        }
+    }
+}
+
 struct AppSettings: Codable, Equatable {
     var PaneCount: Int = 4
     var LinkPanes: Bool = true
@@ -69,6 +145,8 @@ struct AppSettings: Codable, Equatable {
     var History: [HistoryEntry] = []
     var PassageVersionSets: [[String]] = []
     var SearchVersionSets: [[String]] = []
+    var SearchFindHistory: [SearchFindEntry] = []
+    var PassageFindHistory: [PassageFindEntry] = []
     var WindowLeft: Double?
     var WindowTop: Double?
     var WindowWidth: Double?
@@ -78,7 +156,7 @@ struct AppSettings: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case PaneCount, LinkPanes, VerticalLayout, ShowVersionName, ShowBookName, BlankLine
         case Book, Chapter, Verse, FontName, FontSize, Indent, PaneTranslations, History
-        case PassageVersionSets, SearchVersionSets
+        case PassageVersionSets, SearchVersionSets, SearchFindHistory, PassageFindHistory
         case WindowLeft, WindowTop, WindowWidth, WindowHeight, WindowMaximized
     }
 
@@ -102,6 +180,8 @@ struct AppSettings: Codable, Equatable {
         History = try container.decodeIfPresent([HistoryEntry].self, forKey: .History) ?? []
         PassageVersionSets = try container.decodeIfPresent([[String]].self, forKey: .PassageVersionSets) ?? []
         SearchVersionSets = try container.decodeIfPresent([[String]].self, forKey: .SearchVersionSets) ?? []
+        SearchFindHistory = try container.decodeIfPresent([SearchFindEntry].self, forKey: .SearchFindHistory) ?? []
+        PassageFindHistory = try container.decodeIfPresent([PassageFindEntry].self, forKey: .PassageFindHistory) ?? []
         WindowLeft = try container.decodeIfPresent(Double.self, forKey: .WindowLeft)
         WindowTop = try container.decodeIfPresent(Double.self, forKey: .WindowTop)
         WindowWidth = try container.decodeIfPresent(Double.self, forKey: .WindowWidth)
@@ -127,6 +207,8 @@ struct AppSettings: Codable, Equatable {
         try container.encode(History, forKey: .History)
         try container.encode(PassageVersionSets, forKey: .PassageVersionSets)
         try container.encode(SearchVersionSets, forKey: .SearchVersionSets)
+        try container.encode(SearchFindHistory, forKey: .SearchFindHistory)
+        try container.encode(PassageFindHistory, forKey: .PassageFindHistory)
         try container.encodeIfPresent(WindowLeft, forKey: .WindowLeft)
         try container.encodeIfPresent(WindowTop, forKey: .WindowTop)
         try container.encodeIfPresent(WindowWidth, forKey: .WindowWidth)

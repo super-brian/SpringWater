@@ -198,6 +198,10 @@ public static class BibleCatalog
             Add(book.Korean, book, false);
             Add(book.English, book, true);
             Add(book.ShortEnglish, book, true);
+            if (!book.ShortEnglish.EndsWith('.'))
+            {
+                Add(book.ShortEnglish + ".", book, true);
+            }
         }
 
         Add("요한1서", Books[61], false);
@@ -207,14 +211,55 @@ public static class BibleCatalog
         Add("Psalm", Books[18], true);
         Add("Song of Solomon", Books[21], true);
 
+        (int Number, string[] Names)[] englishExtras =
+        [
+            (40, ["Mt", "Mat"]),
+            (41, ["Mk", "Mrk"]),
+            (42, ["Lk", "Luk"]),
+            (43, ["Jn", "Jhn"]),
+            (45, ["Ro", "Rom"]),
+            (46, ["1Co", "1 Cor"]),
+            (47, ["2Co", "2 Cor"]),
+            (52, ["1Th", "1 Thess"]),
+            (53, ["2Th", "2 Thess"]),
+            (54, ["1Ti", "1 Tim"]),
+            (55, ["2Ti", "2 Tim"]),
+            (60, ["1Pe", "1 Pet"]),
+            (61, ["2Pe", "2 Pet"]),
+            (62, ["1Jn", "1 John"]),
+            (63, ["2Jn", "2 John"]),
+            (64, ["3Jn", "3 John"]),
+            (66, ["Apoc"]),
+        ];
+        foreach (var (number, names) in englishExtras)
+        {
+            var book = Find(number);
+            if (book is null)
+            {
+                continue;
+            }
+
+            foreach (var name in names)
+            {
+                Add(name, book, true);
+                if (!name.EndsWith('.'))
+                {
+                    Add(name + ".", book, true);
+                }
+            }
+        }
+
         list.Sort((left, right) => right.Alias.Length.CompareTo(left.Alias.Length));
         return list;
     }
 
+    private const int MaxPassageParts = 10;
+    private const string FormatHint = "성경절의 입력 형식이 틀렸습니다. 예: 요3:16, Matt. 11:12, 12:28, Luke 17:21";
+
     public static bool TryParsePassage(string input, out PassageRequest? request, out string error)
     {
         request = null;
-        error = "성경절의 입력 형식이 틀렸습니다. 예: 창 12:1-5, 요3:16";
+        error = FormatHint;
         if (string.IsNullOrWhiteSpace(input))
         {
             error = "성경절을 입력하십시오.";
@@ -227,7 +272,47 @@ public static class BibleCatalog
             text = text[1..^1].Trim();
         }
 
-        var sawBook = false;
+        var chunks = SplitPassageChunks(text);
+        if (chunks.Count == 0)
+        {
+            return false;
+        }
+
+        if (chunks.Count > MaxPassageParts)
+        {
+            error = $"성경절은 최대 {MaxPassageParts}개까지 입력할 수 있습니다.";
+            return false;
+        }
+
+        var parts = new List<PassagePart>();
+        BibleBook? lastBook = null;
+        foreach (var chunk in chunks)
+        {
+            if (!TryParseOnePassage(chunk, lastBook, out var part, out error) || part is null)
+            {
+                request = null;
+                return false;
+            }
+
+            parts.Add(part);
+            lastBook = part.Book;
+        }
+
+        request = new PassageRequest { Parts = parts };
+        error = string.Empty;
+        return true;
+    }
+
+    private static bool TryParseOnePassage(string input, BibleBook? defaultBook, out PassagePart? part, out string error)
+    {
+        part = null;
+        error = FormatHint;
+        var text = input.Trim();
+        if (text.Length == 0)
+        {
+            return false;
+        }
+
         foreach (var (alias, info, ignoreCase) in Aliases)
         {
             if (alias.Length > text.Length)
@@ -246,14 +331,13 @@ public static class BibleCatalog
                 continue;
             }
 
-            var rest = text[alias.Length..].TrimStart();
+            var rest = StripAliasTrailer(text[alias.Length..]);
             if (rest.Length == 0)
             {
                 continue;
             }
 
-            sawBook = true;
-            var result = TryParseSpec(rest, info, out request, out var specError);
+            var result = TryParseSpec(rest, info, out part, out var specError);
             if (result == SpecResult.Ok)
             {
                 error = string.Empty;
@@ -262,23 +346,117 @@ public static class BibleCatalog
 
             if (result == SpecResult.Invalid)
             {
-                request = null;
+                part = null;
                 error = specError;
                 return false;
             }
         }
 
-        if (sawBook)
+        if (defaultBook is not null)
         {
-            error = "성경절의 입력 형식이 틀렸습니다. 예: 창 12:1-5, 요3:16";
+            var result = TryParseSpec(text, defaultBook, out part, out var specError);
+            if (result == SpecResult.Ok)
+            {
+                error = string.Empty;
+                return true;
+            }
+
+            if (result == SpecResult.Invalid)
+            {
+                part = null;
+                error = specError;
+                return false;
+            }
         }
 
         return false;
     }
 
-    private static SpecResult TryParseSpec(string rest, BibleBook book, out PassageRequest? request, out string error)
+    private static string StripAliasTrailer(string text)
     {
-        request = null;
+        var rest = text.TrimStart();
+        while (rest.StartsWith('.'))
+        {
+            rest = rest[1..].TrimStart();
+        }
+
+        return rest;
+    }
+
+    private static List<string> SplitPassageChunks(string text)
+    {
+        var chunks = new List<string>();
+        var start = 0;
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (text[index] != ',')
+            {
+                continue;
+            }
+
+            var after = index + 1;
+            while (after < text.Length && char.IsWhiteSpace(text[after]))
+            {
+                after++;
+            }
+
+            if (after < text.Length &&
+                (StartsWithBookAlias(text[after..]) || StartsWithChapterSpec(text[after..])))
+            {
+                var piece = text[start..index].Trim();
+                if (piece.Length > 0)
+                {
+                    chunks.Add(piece);
+                }
+
+                start = after;
+                index = after - 1;
+            }
+        }
+
+        var last = text[start..].Trim();
+        if (last.Length > 0)
+        {
+            chunks.Add(last);
+        }
+
+        return chunks;
+    }
+
+    private static bool StartsWithBookAlias(string text)
+    {
+        foreach (var (alias, _, ignoreCase) in Aliases)
+        {
+            if (alias.Length > text.Length)
+            {
+                continue;
+            }
+
+            var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!text.StartsWith(alias, comparison))
+            {
+                continue;
+            }
+
+            if (alias.Length < text.Length && char.IsLetter(text[alias.Length]))
+            {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool StartsWithChapterSpec(string text)
+    {
+        return Regex.IsMatch(text, @"^\d+\s*[:：]");
+    }
+
+    private static SpecResult TryParseSpec(string rest, BibleBook book, out PassagePart? part, out string error)
+    {
+        part = null;
         error = string.Empty;
 
         var cross = Regex.Match(rest, @"^(\d+)\s*[:：]\s*(\d+)\s*-\s*(\d+)\s*[:：]\s*(\d+)\s*$");
@@ -316,7 +494,7 @@ public static class BibleCatalog
                 spans.Add(new PassageSpan(toChapter, 1, toVerse));
             }
 
-            request = Make(book, spans, $"{fromChapter}:{fromVerse}-{toChapter}:{toVerse}", single: false);
+            part = Make(book, spans, $"{fromChapter}:{fromVerse}-{toChapter}:{toVerse}", single: false);
             return SpecResult.Ok;
         }
 
@@ -338,7 +516,7 @@ public static class BibleCatalog
                 return SpecResult.Invalid;
             }
 
-            request = Make(
+            part = Make(
                 book,
                 [new PassageSpan(chapter, fromVerse, toVerse)],
                 $"{chapter}:{fromVerse}-{toVerse}",
@@ -353,7 +531,7 @@ public static class BibleCatalog
                 book,
                 int.Parse(colonRange.Groups[1].Value),
                 int.Parse(colonRange.Groups[2].Value),
-                out request,
+                out part,
                 out error);
         }
 
@@ -367,8 +545,8 @@ public static class BibleCatalog
                 return SpecResult.Invalid;
             }
 
-            var parts = list.Groups[2].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length > 5)
+            var verseParts = list.Groups[2].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (verseParts.Length > 5)
             {
                 error = "절은 최대 5개까지 입력할 수 있습니다.";
                 return SpecResult.Invalid;
@@ -376,9 +554,9 @@ public static class BibleCatalog
 
             var spans = new List<PassageSpan>();
             var labels = new List<string>();
-            foreach (var part in parts)
+            foreach (var versePart in verseParts)
             {
-                if (!int.TryParse(part, out var verse) || verse < 1)
+                if (!int.TryParse(versePart, out var verse) || verse < 1)
                 {
                     error = "절 번호가 맞지 않습니다.";
                     return SpecResult.Invalid;
@@ -388,7 +566,7 @@ public static class BibleCatalog
                 labels.Add(verse.ToString());
             }
 
-            request = Make(book, spans, $"{chapter}:{string.Join(',', labels)}", single: spans.Count == 1);
+            part = Make(book, spans, $"{chapter}:{string.Join(',', labels)}", single: spans.Count == 1);
             return SpecResult.Ok;
         }
 
@@ -399,7 +577,7 @@ public static class BibleCatalog
                 book,
                 int.Parse(range.Groups[1].Value),
                 int.Parse(range.Groups[2].Value),
-                out request,
+                out part,
                 out error);
         }
 
@@ -416,7 +594,7 @@ public static class BibleCatalog
             return SpecResult.Invalid;
         }
 
-        request = Make(book, [new PassageSpan(wholeChapter, 1, 0)], wholeChapter.ToString(), single: false);
+        part = Make(book, [new PassageSpan(wholeChapter, 1, 0)], wholeChapter.ToString(), single: false);
         return SpecResult.Ok;
     }
 
@@ -424,10 +602,10 @@ public static class BibleCatalog
         BibleBook book,
         int fromChapter,
         int toChapter,
-        out PassageRequest? request,
+        out PassagePart? part,
         out string error)
     {
-        request = null;
+        part = null;
         error = string.Empty;
         if (!ValidChapter(book, fromChapter) || !ValidChapter(book, toChapter))
         {
@@ -448,7 +626,7 @@ public static class BibleCatalog
         }
 
         var label = fromChapter == toChapter ? fromChapter.ToString() : $"{fromChapter}-{toChapter}";
-        request = Make(book, spans, label, single: false);
+        part = Make(book, spans, label, single: false);
         return SpecResult.Ok;
     }
 
@@ -457,9 +635,9 @@ public static class BibleCatalog
         return chapter >= 1 && chapter <= book.Chapters;
     }
 
-    private static PassageRequest Make(BibleBook book, List<PassageSpan> spans, string label, bool single)
+    private static PassagePart Make(BibleBook book, List<PassageSpan> spans, string label, bool single)
     {
-        return new PassageRequest
+        return new PassagePart
         {
             Book = book,
             Spans = spans,
@@ -478,7 +656,7 @@ public static class BibleCatalog
 
 public readonly record struct PassageSpan(int Chapter, int StartVerse, int EndVerse);
 
-public sealed class PassageRequest
+public sealed class PassagePart
 {
     public required BibleBook Book { get; init; }
 
@@ -487,4 +665,20 @@ public sealed class PassageRequest
     public required string SpanLabel { get; init; }
 
     public required bool IsSingleVerse { get; init; }
+}
+
+public sealed class PassageRequest
+{
+    public required IReadOnlyList<PassagePart> Parts { get; init; }
+
+    public bool IsSingleVerse => Parts.Count == 1 && Parts[0].IsSingleVerse;
+
+    public string DisplayLabel => string.Join(", ", Parts.Select(part => $"{part.Book.Korean} {part.SpanLabel}"));
+}
+
+public sealed class PassageHit
+{
+    public required VerseEntry Verse { get; init; }
+
+    public required string TranslationId { get; init; }
 }
