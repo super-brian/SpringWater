@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+<!-- Droplet Gradient -->
+        <linearGradient id="dropGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="100%" stop-color="#d0e8f7" />
+        </linearGradient>
+    </defs>
+  <g transform="scale(2)">
+    <!-- Pond ripples, like the rings of Saturn: three concentric ellipses around (256, 252).
+         Back halves first, so the drop sits in front of them. -->
+    <g fill="none" stroke="#ffffff" stroke-linecap="butt">
+        <path d="M 204 252 A 52 12 0 0 1 308 252" stroke-width="6" opacity="0.7" />
+        <path d="M 164 252 A 92 22 0 0 1 348 252" stroke-width="5" opacity="0.45" />
+        <path d="M 124 252 A 132 31 0 0 1 388 252" stroke-width="4" opacity="0.25" />
+    </g>
+
+    <!-- Water Droplet: fuller round bulb, short soft point. Y from 92 to 244, its tip dipping into the rings -->
+    <g transform="translate(0 22)">
+        <path d="M 256 70
+                 C 256 70, 306 135, 308 170
+                 A 52 52 0 1 1 204 170
+                 C 206 135, 256 70, 256 70 Z"
+              fill="url(#dropGrad)" />
+
+        <!-- Droplet highlight: crescent on the left of the bulb -->
+        <path d="M 222 178
+                 A 34 34 0 0 1 240 144"
+              stroke="#ffffff" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.85" />
+    </g>
+
+    <!-- Front halves of the same rings, passing in front of the drop -->
+    <g fill="none" stroke="#ffffff" stroke-linecap="butt">
+        <path d="M 204 252 A 52 12 0 0 0 308 252" stroke-width="6" opacity="1" />
+        <path d="M 164 252 A 92 22 0 0 0 348 252" stroke-width="5" opacity="0.7" />
+        <path d="M 124 252 A 132 31 0 0 0 388 252" stroke-width="4" opacity="0.4" />
+    </g>
+
+    <!-- Open Book: raised page tops, sides flaring outward, wavy bottom, cusp at the spine -->
+    <path d="M 256 324
+             C 236 300, 186 294, 146 304
+             L 92 324
+             L 76 428
+             C 130 418, 186 394, 226 408
+             C 242 413, 250 422, 256 432
+             C 262 422, 270 413, 286 408
+             C 326 394, 382 418, 436 428
+             L 420 324
+             L 366 304
+             C 326 294, 276 300, 256 324 Z"
+          fill="#ffffff" fill-opacity="0.14"
+          stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" />
+
+    <!-- Center Spine Line -->
+    <line x1="256" y1="324" x2="256" y2="432" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+  </g>
+</svg>
