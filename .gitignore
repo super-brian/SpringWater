@@ -1,5 +1,9 @@
 bin/
 obj/
 .vs/
+.DS_Store
 publish/*.pdb
 publish/SpringWater.zip
+
+# Local study / notes (not committed)
+log/
