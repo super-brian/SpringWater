@@ -266,7 +266,7 @@ public static class BibleCatalog
             return false;
         }
 
-        var text = input.Trim();
+        var text = NormalizePassageText(input.Trim());
         if (text.Length >= 2 && text[0] == '[' && text[^1] == ']')
         {
             text = text[1..^1].Trim();
@@ -370,6 +370,16 @@ public static class BibleCatalog
         }
 
         return false;
+    }
+
+    private static string NormalizePassageText(string text)
+    {
+        // Copy/paste and smart punctuation often use en/em dashes instead of '-'.
+        return text
+            .Replace('\u2013', '-')
+            .Replace('\u2014', '-')
+            .Replace('\u2212', '-')
+            .Replace('\uFF0D', '-');
     }
 
     private static string StripAliasTrailer(string text)

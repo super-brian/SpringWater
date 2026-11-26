@@ -32,6 +32,7 @@ enum PassageRenderer {
             }
             let bible = try cache.get(info)
             var previousPart: PassagePart?
+            var versionOnNextVerse = true
             for part in request.parts {
                 let remaining = max(0, verseLimit - totalShown)
                 let verses = collect(bible, part, limit: remaining)
@@ -40,30 +41,45 @@ enum PassageRenderer {
                 let adjacent = previousPart.map { areAdjacent($0, part) } ?? false
                 if let previousPart, !adjacent {
                     result.append(NSAttributedString(string: "\n\n", attributes: [.font: font]))
-                } else if previousPart != nil, adjacent, !verses.isEmpty {
-                    result.append(NSAttributedString(string: " ", attributes: [.font: font]))
-                }
-                let rowLink = verseLink(info.id, verses.first ?? placeholderVerse(part))
-                if !adjacent {
-                    result.append(run(heading(part, info.shortName, settings) + " ", font: font, color: Theme.nsHeading, verse: rowLink))
+                    versionOnNextVerse = true
                 }
                 if verses.isEmpty {
                     if !adjacent {
-                        result.append(run("해당하는 절이 없습니다.", font: font, color: .labelColor, verse: rowLink))
+                        let placeholder = placeholderVerse(part)
+                        let link = verseLink(info.id, placeholder)
+                        let showVersion = versionOnNextVerse && settings.ShowVersionName
+                        result.append(run(
+                            verseHeading(placeholder, info.shortName, settings, showVersion: showVersion) + " ",
+                            font: font,
+                            color: Theme.nsHeading,
+                            verse: link
+                        ))
+                        result.append(run("해당하는 절이 없습니다.", font: font, color: .labelColor, verse: link))
+                        versionOnNextVerse = false
                     }
                     previousPart = part
                     continue
                 }
                 var chapter = 0
+                var started = false
                 for verse in verses {
                     if chapter != 0 && verse.chapter != chapter {
                         result.append(NSAttributedString(string: "\n\n", attributes: [.font: font]))
-                    } else if chapter != 0 {
+                    } else if started || (previousPart != nil && adjacent) {
                         result.append(NSAttributedString(string: " ", attributes: [.font: font]))
                     }
                     chapter = verse.chapter
+                    started = true
                     let link = verseLink(info.id, verse)
+                    let showVersion = versionOnNextVerse && settings.ShowVersionName
+                    result.append(run(
+                        verseHeading(verse, info.shortName, settings, showVersion: showVersion) + " ",
+                        font: font,
+                        color: Theme.nsHeading,
+                        verse: link
+                    ))
                     result.append(run(clean(verse.text), font: font, color: .textColor, verse: link))
+                    versionOnNextVerse = false
                 }
                 previousPart = part
                 if truncated { break }
@@ -103,12 +119,18 @@ enum PassageRenderer {
         return verses
     }
 
-    private static func heading(_ part: PassagePart, _ shortName: String, _ settings: AppSettings) -> String {
-        let body = settings.ShowBookName ? part.book.abbr + " " + part.spanLabel : part.spanLabel
-        if settings.ShowVersionName && !shortName.isEmpty {
-            return "(\(body), \(shortName))"
-        }
-        return "(\(body))"
+    private static func verseHeading(
+        _ verse: VerseEntry,
+        _ shortName: String,
+        _ settings: AppSettings,
+        showVersion: Bool
+    ) -> String {
+        VerseFormatter.heading(
+            verse,
+            showBook: settings.ShowBookName,
+            showVersion: showVersion,
+            versionName: showVersion ? shortName : nil
+        )
     }
 
     private static func verseLink(_ translationId: String, _ verse: VerseEntry) -> String {

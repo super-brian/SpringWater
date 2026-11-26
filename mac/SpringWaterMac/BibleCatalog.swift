@@ -140,7 +140,7 @@ enum BibleCatalog {
         if trimmed.isEmpty {
             return .failed(empty)
         }
-        var text = trimmed
+        var text = normalizePassageText(trimmed)
         if text.count >= 2, text.first == "[", text.last == "]" {
             text = String(text.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -199,6 +199,15 @@ enum BibleCatalog {
             }
         }
         return .failed(formatHint)
+    }
+
+    private static func normalizePassageText(_ text: String) -> String {
+        // Copy/paste and smart punctuation often use en/em dashes instead of "-".
+        text
+            .replacingOccurrences(of: "\u{2013}", with: "-")
+            .replacingOccurrences(of: "\u{2014}", with: "-")
+            .replacingOccurrences(of: "\u{2212}", with: "-")
+            .replacingOccurrences(of: "\u{FF0D}", with: "-")
     }
 
     private static func stripAliasTrailer(_ text: String) -> String {

@@ -201,13 +201,26 @@ public partial class PassageView : UserControl
                 var adjacent = previousPart is not null && AreAdjacent(previousPart, part);
                 if (adjacent && openParagraph is not null)
                 {
-                    AppendVerses(openParagraph, verses, column.Info.Id);
+                    AppendVerses(
+                        openParagraph,
+                        verses,
+                        column.Info.Id,
+                        column.ShortName,
+                        settings,
+                        showVersionOnFirst: false);
                 }
                 else
                 {
                     var isFirstInColumn = openParagraph is null;
                     var top = isFirstInColumn && columnIndex > 0 ? 28 : (isFirstInColumn ? 4 : 14);
-                    openParagraph = BuildParagraph(verses, column.Info.Id, column.ShortName, part, settings, top, 4);
+                    openParagraph = BuildParagraph(
+                        verses,
+                        column.Info.Id,
+                        column.ShortName,
+                        part,
+                        settings,
+                        top,
+                        4);
                     document.Blocks.Add(openParagraph);
                 }
 
@@ -247,35 +260,45 @@ public partial class PassageView : UserControl
         double marginBottom)
     {
         var paragraph = new Paragraph { Margin = new Thickness(0, marginTop, 0, marginBottom) };
-        var rowHit = new PassageHit
-        {
-            Verse = verses.Count > 0 ? verses[0] : PlaceholderVerse(part),
-            TranslationId = translationId,
-        };
-        var heading = new Run(Heading(part, shortName, settings) + " ")
-        {
-            Foreground = HeadingBrush,
-        };
-        _runs[heading] = rowHit;
-        paragraph.Inlines.Add(heading);
-
         if (verses.Count == 0)
         {
+            var placeholder = PlaceholderVerse(part);
+            var hit = new PassageHit { Verse = placeholder, TranslationId = translationId };
+            var showVersion = settings.ShowVersionName;
+            var heading = new Run(VerseHeading(placeholder, shortName, settings, showVersion) + " ")
+            {
+                Foreground = HeadingBrush,
+            };
+            _runs[heading] = hit;
+            paragraph.Inlines.Add(heading);
             var empty = new Run("해당하는 절이 없습니다.");
-            _runs[empty] = rowHit;
+            _runs[empty] = hit;
             paragraph.Inlines.Add(empty);
             return paragraph;
         }
 
-        AppendVerses(paragraph, verses, translationId);
+        AppendVerses(
+            paragraph,
+            verses,
+            translationId,
+            shortName,
+            settings,
+            showVersionOnFirst: true);
         return paragraph;
     }
 
-    private void AppendVerses(Paragraph paragraph, IReadOnlyList<VerseEntry> verses, string translationId)
+    private void AppendVerses(
+        Paragraph paragraph,
+        IReadOnlyList<VerseEntry> verses,
+        string translationId,
+        string shortName,
+        AppSettings settings,
+        bool showVersionOnFirst)
     {
         var hasContent = paragraph.Inlines.Count > 0 &&
             paragraph.Inlines.LastInline is not LineBreak;
         var chapter = 0;
+        var versionPending = showVersionOnFirst;
         foreach (var verse in verses)
         {
             if (chapter != 0 && verse.Chapter != chapter)
@@ -291,9 +314,17 @@ public partial class PassageView : UserControl
             chapter = verse.Chapter;
             hasContent = true;
             var hit = new PassageHit { Verse = verse, TranslationId = translationId };
+            var showVersion = versionPending && settings.ShowVersionName;
+            var heading = new Run(VerseHeading(verse, shortName, settings, showVersion) + " ")
+            {
+                Foreground = HeadingBrush,
+            };
+            _runs[heading] = hit;
+            paragraph.Inlines.Add(heading);
             var body = new Run(Clean(verse.Text));
             _runs[body] = hit;
             paragraph.Inlines.Add(body);
+            versionPending = false;
         }
     }
 
@@ -365,17 +396,17 @@ public partial class PassageView : UserControl
         };
     }
 
-    private static string Heading(PassagePart part, string shortName, AppSettings settings)
+    private static string VerseHeading(
+        VerseEntry verse,
+        string shortName,
+        AppSettings settings,
+        bool showVersion)
     {
-        var body = settings.ShowBookName
-            ? part.Book.Abbr + " " + part.SpanLabel
-            : part.SpanLabel;
-        if (settings.ShowVersionName && !string.IsNullOrWhiteSpace(shortName))
-        {
-            return "(" + body + ", " + shortName + ")";
-        }
-
-        return "(" + body + ")";
+        return VerseFormatter.Heading(
+            verse,
+            settings.ShowBookName,
+            showVersion,
+            showVersion ? shortName : null);
     }
 
     private static string Clean(string text)

@@ -338,6 +338,70 @@ public partial class VersePane : UserControl
         return true;
     }
 
+    public void MoveVerseJump(int delta)
+    {
+        if (delta == 0 || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var index = IndexOfVerse(Verse);
+        if (index < 0)
+        {
+            index = Math.Clamp(_anchorIndex, 0, _rows.Count - 1);
+        }
+
+        if (index < 0 || _rows[index].Entry is null)
+        {
+            return;
+        }
+
+        var next = Math.Clamp(index + delta, 0, _rows.Count - 1);
+        while (next > 0 && _rows[next].Entry is null)
+        {
+            next--;
+        }
+
+        if (next == index || _rows[next].Entry is null)
+        {
+            return;
+        }
+
+        MoveVerse(next - index, extendRange: false, snapToTop: false);
+    }
+
+    public void MoveVerseToEnd(bool first)
+    {
+        if (_rows.Count == 0)
+        {
+            return;
+        }
+
+        var index = IndexOfVerse(Verse);
+        if (index < 0)
+        {
+            index = Math.Clamp(_anchorIndex, 0, _rows.Count - 1);
+        }
+
+        if (index < 0 || _rows[index].Entry is null)
+        {
+            return;
+        }
+
+        var next = first ? 0 : _rows.Count - 1;
+        while (next > 0 && _rows[next].Entry is null)
+        {
+            next--;
+        }
+
+        if (next == index || _rows[next].Entry is null)
+        {
+            return;
+        }
+
+        MoveVerse(next - index, extendRange: false, snapToTop: false);
+    }
+
     public void PulseCurrentVerse()
     {
         if (_currentRow is null)

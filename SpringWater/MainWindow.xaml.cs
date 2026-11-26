@@ -410,6 +410,26 @@ public partial class MainWindow : Window, IBibleHost
         SyncToolbarFromActivePane();
     }
 
+    private void SwitchActiveColumn(bool forward)
+    {
+        if (_panes.Count <= 1)
+        {
+            return;
+        }
+
+        var index = _panes.IndexOf(ActivePane());
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        var next = forward
+            ? (index + 1) % _panes.Count
+            : (index - 1 + _panes.Count) % _panes.Count;
+        SetActivePane(_panes[next]);
+        _panes[next].FocusCurrentVerse();
+    }
+
     private void OnVerseSelected(VersePane pane)
     {
         if (pane.SelectedVerse is not { } verse)
@@ -1587,32 +1607,56 @@ public partial class MainWindow : Window, IBibleHost
             return false;
         }
 
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-        if (!ctrl && e.Key is Key.Left or Key.Right)
+        var alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        if (!ctrl && !alt && key == Key.Tab)
+        {
+            SwitchActiveColumn(forward: !shift);
+            e.Handled = true;
+            return true;
+        }
+
+        if (!ctrl && !alt && key is Key.Left or Key.Right)
         {
             UsePaneUnderFocus();
-            MoveChapter(e.Key == Key.Right ? 1 : -1);
+            MoveChapter(key == Key.Right ? 1 : -1);
             e.Handled = true;
             return true;
         }
 
-        if (e.Key is Key.PageDown or Key.PageUp)
+        if (!alt && key is Key.PageDown or Key.PageUp)
         {
-            UsePaneUnderFocus().MovePage(e.Key == Key.PageDown ? 1 : -1);
+            UsePaneUnderFocus().MovePage(key == Key.PageDown ? 1 : -1);
             e.Handled = true;
             return true;
         }
 
-        if (ctrl || e.Key is not (Key.Up or Key.Down))
+        if (alt && !ctrl && key is Key.Up or Key.Down)
+        {
+            UsePaneUnderFocus().MoveVerseJump(key == Key.Down ? 10 : -10);
+            e.Handled = true;
+            return true;
+        }
+
+        if (ctrl && !alt && key is Key.Up or Key.Down)
+        {
+            UsePaneUnderFocus().MoveVerseToEnd(first: key == Key.Up);
+            e.Handled = true;
+            return true;
+        }
+
+        if (ctrl || alt || key is not (Key.Up or Key.Down))
         {
             return false;
         }
 
-        var extend = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        var extend = shift;
         var column = UsePaneUnderFocus();
-        if (!column.MoveVerse(e.Key == Key.Down ? 1 : -1, extend, snapToTop: false) && !extend)
+        if (!column.MoveVerse(key == Key.Down ? 1 : -1, extend, snapToTop: false) && !extend)
         {
-            if (e.Key == Key.Up)
+            if (key == Key.Up)
             {
                 MoveToPreviousChapterEnd();
             }

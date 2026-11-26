@@ -1011,6 +1011,40 @@ final class AppModel: ObservableObject {
         verseChosen(pane)
     }
 
+    private func moveVerseJump(_ delta: Int) {
+        guard let pane = activePane, !pane.rows.isEmpty else { return }
+        let index = pane.rows.firstIndex(where: { $0.entry.verse == pane.verse })
+            ?? min(max(0, pane.anchor), pane.rows.count - 1)
+        let next = min(max(0, index + delta), pane.rows.count - 1)
+        if next == index { return }
+        pane.verse = pane.rows[next].entry.verse
+        pane.currentIndex = next
+        pane.scrollAnchor = .center
+        pane.scrollRequest += 1
+        verseChosen(pane)
+    }
+
+    private func moveVerseToEnd(first: Bool) {
+        guard let pane = activePane, !pane.rows.isEmpty else { return }
+        let index = pane.rows.firstIndex(where: { $0.entry.verse == pane.verse })
+            ?? min(max(0, pane.anchor), pane.rows.count - 1)
+        let next = first ? 0 : pane.rows.count - 1
+        if next == index { return }
+        pane.verse = pane.rows[next].entry.verse
+        pane.currentIndex = next
+        pane.scrollAnchor = .center
+        pane.scrollRequest += 1
+        verseChosen(pane)
+    }
+
+    private func switchActiveColumn(forward: Bool) {
+        guard panes.count > 1 else { return }
+        let next = forward
+            ? (activeIndex + 1) % panes.count
+            : (activeIndex - 1 + panes.count) % panes.count
+        activate(panes[next])
+    }
+
     private func movePage(_ direction: Int) {
         guard let pane = activePane, !pane.rows.isEmpty else { return }
         let index = pane.rows.firstIndex(where: { $0.entry.verse == pane.verse }) ?? 0
@@ -1310,6 +1344,34 @@ final class AppModel: ObservableObject {
                 pane.selected = []
             }
             return true
+        }
+        if (mods.isEmpty || mods == .shift), event.keyCode == 48 {
+            switchActiveColumn(forward: mods.isEmpty)
+            return true
+        }
+        if mods == .option {
+            switch event.specialKey {
+            case .upArrow:
+                moveVerseJump(-10)
+                return true
+            case .downArrow:
+                moveVerseJump(10)
+                return true
+            default:
+                break
+            }
+        }
+        if mods == .command {
+            switch event.specialKey {
+            case .upArrow:
+                moveVerseToEnd(first: true)
+                return true
+            case .downArrow:
+                moveVerseToEnd(first: false)
+                return true
+            default:
+                break
+            }
         }
         if mods.contains(.command) || mods.contains(.option) || mods.contains(.control) {
             return false
