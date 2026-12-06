@@ -510,9 +510,10 @@ public partial class SearchView : UserControl
         var terms = new List<string>();
         foreach (var text in boxes)
         {
-            if (text.Length == 0)
+            // Use every filled box, even when an earlier one is empty.
+            if (string.IsNullOrWhiteSpace(text))
             {
-                break;
+                continue;
             }
 
             terms.Add(text);

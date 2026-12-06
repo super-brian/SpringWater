@@ -23,9 +23,6 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var passageFindChoices: [PassageFindEntry] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-        NSApp.applicationIconImage = icon
-        NSApp.dockTile.display()
         installMenu()
         openWindow()
     }

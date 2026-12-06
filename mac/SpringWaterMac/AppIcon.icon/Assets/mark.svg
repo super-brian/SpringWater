@@ -1,39 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-<!-- Droplet Gradient -->
-        <linearGradient id="dropGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#ffffff" />
-            <stop offset="100%" stop-color="#d0e8f7" />
-        </linearGradient>
-    </defs>
+</defs>
   <g transform="scale(2)">
-    <!-- Pond ripples, like the rings of Saturn: three concentric ellipses around (256, 252).
-         Back halves first, so the drop sits in front of them. -->
-    <g fill="none" stroke="#ffffff" stroke-linecap="butt">
-        <path d="M 204 252 A 52 12 0 0 1 308 252" stroke-width="6" opacity="0.7" />
-        <path d="M 164 252 A 92 22 0 0 1 348 252" stroke-width="5" opacity="0.45" />
-        <path d="M 124 252 A 132 31 0 0 1 388 252" stroke-width="4" opacity="0.25" />
+    <!-- Ripples like the rings of Saturn: three bands around (256, 252), wide at the sides
+         and narrow at front and back (perspective). Drawn as filled shapes so they stay crisp
+         at Dock size. Back halves first, so the drop sits in front of them. -->
+    <g fill="#ffffff">
+        <path d="M 192 252 A 64 18 0 0 1 320 252 L 306 252 A 50 12 0 0 0 206 252 Z" opacity="0.85" />
+        <path d="M 146 252 A 110 31 0 0 1 366 252 L 352 252 A 96 25 0 0 0 160 252 Z" opacity="0.6" />
+        <path d="M 100 252 A 156 44 0 0 1 412 252 L 400 252 A 144 38 0 0 0 112 252 Z" opacity="0.4" />
     </g>
 
-    <!-- Water Droplet: fuller round bulb, short soft point. Y from 92 to 244, its tip dipping into the rings -->
-    <g transform="translate(0 22)">
-        <path d="M 256 70
-                 C 256 70, 306 135, 308 170
-                 A 52 52 0 1 1 204 170
-                 C 206 135, 256 70, 256 70 Z"
-              fill="url(#dropGrad)" />
-
-        <!-- Droplet highlight: crescent on the left of the bulb -->
-        <path d="M 222 178
-                 A 34 34 0 0 1 240 144"
-              stroke="#ffffff" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.85" />
+    <!-- Water Droplet: solid white (no gradient) for a sharp edge; its tip dips into the rings -->
+    <g transform="translate(0 18)">
+        <path d="M 256 64
+                 C 256 64, 312 135, 314 172
+                 A 58 58 0 1 1 198 172
+                 C 200 135, 256 64, 256 64 Z"
+              fill="#ffffff" />
     </g>
 
     <!-- Front halves of the same rings, passing in front of the drop -->
-    <g fill="none" stroke="#ffffff" stroke-linecap="butt">
-        <path d="M 204 252 A 52 12 0 0 0 308 252" stroke-width="6" opacity="1" />
-        <path d="M 164 252 A 92 22 0 0 0 348 252" stroke-width="5" opacity="0.7" />
-        <path d="M 124 252 A 132 31 0 0 0 388 252" stroke-width="4" opacity="0.4" />
+    <g fill="#ffffff">
+        <path d="M 192 252 A 64 18 0 0 0 320 252 L 306 252 A 50 12 0 0 1 206 252 Z" opacity="1.0" />
+        <path d="M 146 252 A 110 31 0 0 0 366 252 L 352 252 A 96 25 0 0 1 160 252 Z" opacity="0.8" />
+        <path d="M 100 252 A 156 44 0 0 0 412 252 L 400 252 A 144 38 0 0 1 112 252 Z" opacity="0.55" />
     </g>
 
     <!-- Open Book: raised page tops, sides flaring outward, wavy bottom, cusp at the spine -->
@@ -48,10 +39,10 @@
              L 420 324
              L 366 304
              C 326 294, 276 300, 256 324 Z"
-          fill="#ffffff" fill-opacity="0.14"
-          stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" />
+          fill="#ffffff" fill-opacity="0.22"
+          stroke="#ffffff" stroke-width="18" stroke-linejoin="round" stroke-linecap="round" />
 
     <!-- Center Spine Line -->
-    <line x1="256" y1="324" x2="256" y2="432" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+    <line x1="256" y1="324" x2="256" y2="432" stroke="#ffffff" stroke-width="16" stroke-linecap="round" />
   </g>
 </svg>

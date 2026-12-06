@@ -106,6 +106,7 @@ private struct CommandBar: View {
                     iconButton("chevron.right", "다음 장") { model.moveChapter(1) }
                     iconButton("forward.end.fill", "다음 책") { model.moveBook(1) }
                     Text("히스토리")
+                        .padding(.leading, 8)
                     Picker("히스토리", selection: $model.historyIndex) {
                         Text(" ").tag(-1)
                         ForEach(Array(model.historyLabels.enumerated()), id: \.offset) { index, label in
@@ -114,7 +115,9 @@ private struct CommandBar: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
-                    .frame(width: 420)
+                    // The menu draws narrower than this frame; keep it next to its label
+                    // instead of centered with a gap on the left.
+                    .frame(width: 420, alignment: .leading)
                     .onChange(of: model.historyIndex) { _, new in model.userPickedHistory(new) }
                 }
             }
@@ -132,8 +135,11 @@ private struct CommandBar: View {
 
     private func iconButton(_ name: String, _ help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
+            // Icon size is unchanged; the clickable area is the whole (larger) frame,
+            // not just the icon's drawn pixels, so a click near a thin chevron still counts.
             Image(systemName: name)
-                .frame(width: 22, height: 16)
+                .frame(width: 30, height: 32)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)

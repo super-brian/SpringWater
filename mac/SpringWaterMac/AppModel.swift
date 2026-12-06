@@ -58,8 +58,8 @@ final class SearchModel: ObservableObject {
 
     func terms() -> [String] {
         var list: [String] = []
-        for word in [word1, word2, word3] {
-            if word.isEmpty { break }
+        // Use every filled box, even when an earlier one is empty.
+        for word in [word1, word2, word3] where !word.trimmingCharacters(in: .whitespaces).isEmpty {
             list.append(word)
         }
         return list
@@ -350,6 +350,7 @@ final class AppModel: ObservableObject {
 
     func userPickedHistory(_ index: Int) {
         if echoing || index < 0 || index >= settings.History.count { return }
+        rememberCurrentVerses()
         openHistory(settings.History[index])
     }
 
@@ -791,6 +792,7 @@ final class AppModel: ObservableObject {
             status = "Unknown book."
             return
         }
+        rememberCurrentVerses()
         let nextChapter = min(max(1, chapter), info.chapters)
         let nextVerse = max(1, verse)
         mutateSettings {
@@ -1224,6 +1226,20 @@ final class AppModel: ObservableObject {
         }
         mutateSettings { $0.History = history }
         syncHistorySelection()
+    }
+
+    /// Before leaving the shown chapters, store each column's current verse in their
+    /// history entry (in place, without reordering) so reopening it from history
+    /// returns to that verse instead of verse 1.
+    private func rememberCurrentVerses() {
+        if panes.isEmpty { return }
+        let columns = panes.map { HistoryColumn(Book: $0.book, Chapter: $0.chapter, Verse: $0.verse) }
+        guard let index = settings.History.firstIndex(where: { SettingsStore.sameColumns(SettingsStore.entryColumns($0), columns) }) else { return }
+        if settings.History[index].Columns == columns { return }
+        mutateSettings {
+            $0.History[index].Columns = columns
+            $0.History[index].Verse = columns[0].Verse
+        }
     }
 
     private func openSavedColumns() -> Bool {
