@@ -140,7 +140,7 @@ enum BibleCatalog {
         if trimmed.isEmpty {
             return .failed(empty)
         }
-        var text = normalizePassageText(trimmed)
+        var text = trimStray(normalizePassageText(trimmed))
         if text.count >= 2, text.first == "[", text.last == "]" {
             text = String(text.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -171,7 +171,7 @@ enum BibleCatalog {
     }
 
     private static func parseOnePassage(_ input: String, defaultBook: BibleBook?) -> OneParse {
-        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = trimStray(input)
         if text.isEmpty {
             return .failed(formatHint)
         }
@@ -199,6 +199,11 @@ enum BibleCatalog {
             }
         }
         return .failed(formatHint)
+    }
+
+    /// Drops punctuation left at either end, as in "빌 2:12-13," copied from a sentence.
+    private static func trimStray(_ text: String) -> String {
+        text.trimmingCharacters(in: CharacterSet(charactersIn: ",.;、。").union(.whitespacesAndNewlines))
     }
 
     private static func normalizePassageText(_ text: String) -> String {

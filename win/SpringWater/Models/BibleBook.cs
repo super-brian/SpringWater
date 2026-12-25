@@ -266,7 +266,7 @@ public static class BibleCatalog
             return false;
         }
 
-        var text = NormalizePassageText(input.Trim());
+        var text = TrimStray(NormalizePassageText(input));
         if (text.Length >= 2 && text[0] == '[' && text[^1] == ']')
         {
             text = text[1..^1].Trim();
@@ -313,7 +313,7 @@ public static class BibleCatalog
     {
         part = null;
         error = FormatHint;
-        var text = input.Trim();
+        var text = TrimStray(input);
         if (text.Length == 0)
         {
             return false;
@@ -376,6 +376,12 @@ public static class BibleCatalog
         }
 
         return false;
+    }
+
+    /// <summary>Drops punctuation left at either end, as in "빌 2:12-13," copied from a sentence.</summary>
+    private static string TrimStray(string text)
+    {
+        return Regex.Replace(text, @"^[\s,.;、。]+|[\s,.;、。]+$", string.Empty);
     }
 
     private static string NormalizePassageText(string text)
