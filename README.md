@@ -6,7 +6,7 @@
 
 샘물(SpringWater)은 예전 Bethlehem 프로그램을 WPF로 다시 만든 Windows 성경 읽기 프로그램입니다. 같은 `.bdf` 파일을 읽고, 한글 번역과 영어 번역을 함께 보여 줍니다.
 
-창 제목에는 `SpringWater/SpringWater.csproj`의 버전이 붙습니다. 지금은 1.0.1입니다.
+창 제목에는 `win/SpringWater/SpringWater.csproj`의 버전이 붙습니다. 지금은 1.0.2입니다.
 
 ### 성경보기
 
@@ -49,17 +49,24 @@
 
 한글 약자(`요3:16`), 한글 책 이름, 영어 책 이름(`John 3:16`)을 모두 쓸 수 있습니다.
 
+### 폴더
+
+- `win/` 윈도 앱(WPF). `win/SpringWater.slnx`를 엽니다.
+- `mac/` 맥 앱(SwiftUI). `mac/SpringWaterMac.xcodeproj`를 엽니다.
+- `shared/Bibles/` 두 앱이 함께 쓰는 `.bdf` 성경 파일
+- `publish/` Release 빌드 결과
+
 ### 실행
 
 Windows와 .NET 10 SDK가 필요합니다.
 
 ```powershell
-dotnet run --project SpringWater/SpringWater.csproj
+dotnet run --project win/SpringWater/SpringWater.csproj
 ```
 
 Release 빌드는 프로그램을 `publish\SpringWater.exe`로 만들고, 그 폴더를 `publish\SpringWater.zip`으로 묶습니다. 같은 이름의 `.bdf` 파일이 이미 있으면 덮어쓰지 않습니다.
 
-`.bdf` 파일은 `SpringWater/Resources`에 있습니다. 빌드할 때 없는 파일만 프로그램과 같은 폴더로 복사합니다. 프로그램은 그 폴더의 `.bdf` 파일만 읽습니다. `파일` > `데이터 폴더 열기`로 그 폴더를 엽니다.
+`.bdf` 파일은 `shared/Bibles`에 있고, 윈도 앱과 맥 앱이 함께 씁니다. 빌드할 때 없는 파일만 프로그램과 같은 폴더로 복사합니다. 프로그램은 그 폴더의 `.bdf` 파일만 읽습니다. `파일` > `데이터 폴더 열기`로 그 폴더를 엽니다.
 
 창 배치, 글꼴, 히스토리, 저장한 번역 묶음은 `%AppData%\SpringWater\settings.json`에 저장됩니다. 장을 옮기면 히스토리도 바로 저장됩니다. 그 파일이 아직 없으면 예전 `%AppData%\Bethlehem\settings.json`을 읽습니다.
 
@@ -67,7 +74,7 @@ Release 빌드는 프로그램을 `publish\SpringWater.exe`로 만들고, 그 �
 
 SpringWater is a Windows Bible reader rebuilt in WPF from the old Bethlehem program. The Korean name is 샘물. It reads the same `.bdf` files and shows Korean and English translations together.
 
-The window title includes the version from `SpringWater/SpringWater.csproj` (currently 1.0.1).
+The window title includes the version from `win/SpringWater/SpringWater.csproj` (currently 1.0.2).
 
 ### Bible reader
 
@@ -110,16 +117,23 @@ Accepted references, with or without brackets:
 
 Korean abbreviations (`요3:16`), full Korean book names, and English names (`John 3:16`) all work.
 
+### Folders
+
+- `win/` Windows app (WPF). Open `win/SpringWater.slnx`.
+- `mac/` Mac app (SwiftUI). Open `mac/SpringWaterMac.xcodeproj`.
+- `shared/Bibles/` The `.bdf` Bible files both apps use
+- `publish/` Release build output
+
 ### Run
 
 Requires the .NET 10 SDK on Windows.
 
 ```powershell
-dotnet run --project SpringWater/SpringWater.csproj
+dotnet run --project win/SpringWater/SpringWater.csproj
 ```
 
 A Release build writes `publish\SpringWater.exe` and packs that folder into `publish\SpringWater.zip`. An existing `.bdf` file with the same name is left as it is.
 
-The `.bdf` files are in `SpringWater/Resources`. A build copies a file next to the program only when that file is not already there. The program reads only the `.bdf` files in that folder. `파일` > `데이터 폴더 열기` opens it.
+The `.bdf` files are in `shared/Bibles`, and the Windows and Mac apps share them. A build copies a file next to the program only when that file is not already there. The program reads only the `.bdf` files in that folder. `파일` > `데이터 폴더 열기` opens it.
 
 Pane layout, fonts, history, saved translation sets, and the window position are stored in `%AppData%\SpringWater\settings.json`. Changing chapter saves the history immediately. If that file is not there yet, the old `%AppData%\Bethlehem\settings.json` is read.

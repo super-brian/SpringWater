@@ -17,7 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <BibleFile Include="$(MSBuildThisFileDirectory)Resources\*.bdf" />
+    <BibleFile Include="$(MSBuildThisFileDirectory)..\..\shared\Bibles\*.bdf" />
   </ItemGroup>
 
   <Target Name="CopyBibleFilesToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -29,7 +29,7 @@
 
   <Target Name="PublishReleaseFolder" AfterTargets="CopyBibleFilesToOutput" Condition="'$(Configuration)' == 'Release' and '$(PublishSingleFile)' != 'true' and '$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
-      <_PublishFolder>$(MSBuildThisFileDirectory)..\publish\</_PublishFolder>
+      <_PublishFolder>$(MSBuildThisFileDirectory)..\..\publish\</_PublishFolder>
     </PropertyGroup>
     <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish" Properties="Configuration=Release;RuntimeIdentifier=win-x64;SelfContained=false;PublishSingleFile=true;PublishDir=$(_PublishFolder)" />
     <Delete Files="$(_PublishFolder)$(AssemblyName).deps.json;$(_PublishFolder)$(AssemblyName).runtimeconfig.json;$(_PublishFolder)$(AssemblyName).dll" />
@@ -43,7 +43,7 @@
   </Target>
 
   <ItemGroup>
-    <Content Include="Resources\**\*" Exclude="Resources\SpringWater.ico;Resources\*.bdf">
+    <Content Include="Resources\**\*" Exclude="Resources\SpringWater.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Remove="Resources\SpringWater.ico" />

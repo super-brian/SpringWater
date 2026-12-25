@@ -6,7 +6,7 @@ Mac: Icon Composer vector only (AppIcon.icon/Assets/mark.svg).
   - No mark.png (a raster companion makes Dock prefer soft bitmaps).
   - No AppIcon.appiconset (same problem).
 
-Windows: SpringWater/Resources/SpringWater.ico (raster is fine there).
+Windows: win/SpringWater/Resources/SpringWater.ico (raster is fine there).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw
 REPO = Path(__file__).resolve().parents[2]
 SOURCE_SVG = REPO / "log" / "spring_water_logo.svg"
 ICON_DIR = REPO / "mac" / "SpringWaterMac" / "AppIcon.icon" / "Assets"
-WINDOWS_ICO = REPO / "SpringWater" / "Resources" / "SpringWater.ico"
+WINDOWS_ICO = REPO / "win" / "SpringWater" / "Resources" / "SpringWater.ico"
 
 CANVAS = 1024
 CORNER = 112 / 512
