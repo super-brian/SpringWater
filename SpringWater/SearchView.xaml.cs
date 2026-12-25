@@ -432,6 +432,8 @@ public partial class SearchView : UserControl
             return;
         }
 
+        // Leave the word box, so Ctrl+C copies the selected verses and not the search word.
+        ResultScroll.Focus();
         var modifiers = Keyboard.Modifiers;
         if ((modifiers & ModifierKeys.Shift) != 0)
         {

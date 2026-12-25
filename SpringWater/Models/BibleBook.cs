@@ -272,6 +272,12 @@ public static class BibleCatalog
             text = text[1..^1].Trim();
         }
 
+        // No chapter or verse is this long, and int.Parse would throw on it.
+        if (Regex.IsMatch(text, "[0-9]{6}") || text.Any(ch => char.IsDigit(ch) && !char.IsAsciiDigit(ch)))
+        {
+            return false;
+        }
+
         var chunks = SplitPassageChunks(text);
         if (chunks.Count == 0)
         {
@@ -374,8 +380,9 @@ public static class BibleCatalog
 
     private static string NormalizePassageText(string text)
     {
-        // Copy/paste and smart punctuation often use en/em dashes instead of '-'.
-        return text
+        // Copy/paste and smart punctuation often use en/em dashes instead of '-',
+        // and a Korean keyboard can produce full-width digits and commas.
+        return string.Concat(text.Select(ch => ch is (>= '\uFF10' and <= '\uFF19') or '\uFF0C' ? (char)(ch - 0xFEE0) : ch))
             .Replace('\u2013', '-')
             .Replace('\u2014', '-')
             .Replace('\u2212', '-')

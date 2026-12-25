@@ -23,6 +23,8 @@ public partial class PassageView : UserControl
     private readonly Dictionary<Run, PassageHit> _runs = [];
     private bool _ready;
     private PassageExampleWindow? _example;
+    private IReadOnlyList<(TranslationInfo Info, string ShortName)>? _shownColumns;
+    private PassageRequest? _shownRequest;
 
     public PassageView()
     {
@@ -164,6 +166,15 @@ public partial class PassageView : UserControl
         ReferenceSubmitted?.Invoke(this, ReferenceText);
     }
 
+    /// <summary>Redraws the shown passage with the current font and heading options.</summary>
+    public void Restyle(BibleCache cache, AppSettings settings)
+    {
+        if (_shownColumns is not null && _shownRequest is not null)
+        {
+            Show(cache, _shownColumns, _shownRequest, settings);
+        }
+    }
+
     public string Show(
         BibleCache cache,
         IReadOnlyList<(TranslationInfo Info, string ShortName)> columns,
@@ -240,6 +251,8 @@ public partial class PassageView : UserControl
         ReferenceBox.FontFamily = family;
         ReferenceBox.FontSize = settings.FontSize;
         Body.Document = document;
+        _shownColumns = columns;
+        _shownRequest = request;
         FitPageWidth();
         if (columns.Count == 0)
         {

@@ -46,6 +46,9 @@ public static class SettingsStore
             Directory.CreateDirectory(folder);
         }
 
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, JsonOptions));
+        // Replace the file in one step, so an interrupted write cannot leave it unreadable.
+        var temporary = FilePath + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(settings, JsonOptions));
+        File.Move(temporary, FilePath, overwrite: true);
     }
 }

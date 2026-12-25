@@ -63,7 +63,7 @@
                 </WrapPanel>
             </DockPanel>
         </StackPanel>
-        <ScrollViewer x:Name="ResultScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="ResultScroll" Focusable="True" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="ResultsPanel" Margin="8,4,8,8" />
         </ScrollViewer>
     </DockPanel>

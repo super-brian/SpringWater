@@ -115,7 +115,8 @@ public partial class MainWindow : Window, IBibleHost
 
     private void NavigateTo(int book, int chapter, int verse, bool recordHistory)
     {
-        if (_passageOpen)
+        // Startup does not record history and is already in the reader.
+        if (recordHistory && (_passageOpen || _searchOpen))
         {
             ShowReader();
         }
@@ -236,6 +237,9 @@ public partial class MainWindow : Window, IBibleHost
         if (load)
         {
             ReloadPanes();
+            // The first column becomes the active one, so the toolbar has to follow it.
+            SyncToolbarFromActivePane();
+            RebuildHistoryMenu();
         }
     }
 
@@ -545,6 +549,11 @@ public partial class MainWindow : Window, IBibleHost
             return;
         }
 
+        if (_passageOpen || _searchOpen)
+        {
+            ShowReader();
+        }
+
         if (columns.Count == 1)
         {
             var column = columns[0];
@@ -752,8 +761,10 @@ public partial class MainWindow : Window, IBibleHost
 
     private void RememberPaneTranslations()
     {
+        // Open columns first, then the saved choices of columns that are not open now.
         _settings.PaneTranslations = _panes
             .Select(pane => pane.SelectedTranslationId ?? string.Empty)
+            .Concat(_settings.PaneTranslations.Skip(_panes.Count))
             .ToArray();
         _settings.LinkPanes = LinkMenu.IsChecked == true;
         _settings.VerticalLayout = VerticalMenu.IsChecked == true;
@@ -842,6 +853,7 @@ public partial class MainWindow : Window, IBibleHost
         _settings.ShowBookName = BookNameMenu.IsChecked == true;
         _settings.BlankLine = BlankLineMenu.IsChecked == true;
         ReloadPanes();
+        RestyleFindViews();
     }
 
     private void Font_OnClick(object sender, RoutedEventArgs e)
@@ -853,18 +865,28 @@ public partial class MainWindow : Window, IBibleHost
 
         _settings.FontName = fontName;
         ReloadPanes();
+        RestyleFindViews();
+    }
+
+    /// <summary>Redraws both find screens after a font or heading option changes.</summary>
+    private void RestyleFindViews()
+    {
+        SearchPanel.ApplyStyle(_settings);
+        PassagePanel.Restyle(_cache, _settings);
     }
 
     private void FontBigger_OnClick(object sender, RoutedEventArgs e)
     {
         _settings.FontSize = Math.Min(36, _settings.FontSize + 1);
         ReloadPanes();
+        RestyleFindViews();
     }
 
     private void FontSmaller_OnClick(object sender, RoutedEventArgs e)
     {
         _settings.FontSize = Math.Max(10, _settings.FontSize - 1);
         ReloadPanes();
+        RestyleFindViews();
     }
 
     private void PrevChapter_OnClick(object sender, RoutedEventArgs e)
@@ -1012,6 +1034,11 @@ public partial class MainWindow : Window, IBibleHost
         {
             Mouse.OverrideCursor = Cursors.Wait;
             StatusText.Text = PassagePanel.Show(_cache, columns, request, _settings);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+            return;
         }
         finally
         {
@@ -1282,7 +1309,11 @@ public partial class MainWindow : Window, IBibleHost
         var lines = verses.Select(verse =>
             VerseFormatter.Heading(verse, _settings.ShowBookName, _settings.ShowVersionName, pane.SelectedShortName)
             + " " + verse.Text);
-        Clipboard.SetText(string.Join(Environment.NewLine, lines));
+        if (!TryCopy(lines))
+        {
+            return;
+        }
+
         StatusText.Text = verses.Count == 1
             ? "Copied " + verses[0].Reference
             : "Copied " + verses.Count + " verses";
@@ -1297,8 +1328,27 @@ public partial class MainWindow : Window, IBibleHost
             return;
         }
 
-        Clipboard.SetText(string.Join(Environment.NewLine, lines));
+        if (!TryCopy(lines))
+        {
+            return;
+        }
+
         StatusText.Text = lines.Count == 1 ? "Copied 1 verse" : "Copied " + lines.Count + " verses";
+    }
+
+    private bool TryCopy(IEnumerable<string> lines)
+    {
+        try
+        {
+            Clipboard.SetText(string.Join(Environment.NewLine, lines));
+            return true;
+        }
+        catch (ExternalException)
+        {
+            // Another program can hold the clipboard open; that must not close this one.
+            StatusText.Text = "클립보드를 사용할 수 없습니다. 다시 시도하십시오.";
+            return false;
+        }
     }
 
     private void Search_OnClick(object sender, RoutedEventArgs e)
