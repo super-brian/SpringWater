@@ -23,8 +23,15 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var passageFindChoices: [PassageFindEntry] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Every pane uses fixed light backgrounds, so dark mode would draw white text on them.
+        NSApp.appearance = NSAppearance(named: .aqua)
         installMenu()
         openWindow()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // Quitting does not close the window first, so its close handler never saves.
+        model.persist()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -251,7 +258,6 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func pickHistory(_ sender: NSMenuItem) {
-        guard model.settings.History.indices.contains(sender.tag) else { return }
-        model.openHistory(model.settings.History[sender.tag])
+        model.userPickedHistory(sender.tag)
     }
 }

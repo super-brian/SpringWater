@@ -34,8 +34,10 @@ struct SearchHit: Identifiable {
     let id = UUID()
     let verse: VerseEntry
     let translationId: String
-    let plain: String
-    let attributed: AttributedString
+    let heading: String
+    let terms: [String]
+
+    var plain: String { heading + " " + verse.text }
 }
 
 final class SearchModel: ObservableObject {
@@ -80,6 +82,7 @@ final class PassageModel: ObservableObject {
     @Published var body = NSAttributedString(string: "")
     @Published var bodyToken = 0
     var request: PassageRequest?
+    var shown: (request: PassageRequest, columns: [TranslationInfo])?
 
     func isChecked(_ id: String) -> Bool {
         checked.contains(id.lowercased())
@@ -196,6 +199,7 @@ final class AppModel: ObservableObject {
                 if !self.openSavedColumns() {
                     self.navigate(book: book, chapter: chapter, verse: verse, recordHistory: false, focus: false)
                 }
+                if self.mode == .reader { self.focusReader() }
             }
         }
     }
@@ -294,15 +298,20 @@ final class AppModel: ObservableObject {
     func setPaneCount(_ count: Int) {
         mutateSettings { $0.PaneCount = count }
         rebuildPanes(load: true)
+        // The first column becomes the active one, so the toolbar has to follow it.
+        if let pane = activePane { syncToolbar(from: pane) }
+        syncHistorySelection()
         refreshStatus()
     }
 
     func setFont(_ name: String) {
         mutateSettings { $0.FontName = name }
+        restylePassage()
     }
 
     func changeFontSize(_ delta: Double) {
         mutateSettings { $0.FontSize = min(36.0, max(10.0, $0.FontSize + delta)) }
+        restylePassage()
     }
 
     func setLink(_ value: Bool) {
@@ -316,12 +325,14 @@ final class AppModel: ObservableObject {
     func setShowVersion(_ value: Bool) {
         mutateSettings { $0.ShowVersionName = value }
         reloadAll()
+        restylePassage()
         refreshStatus()
     }
 
     func setShowBook(_ value: Bool) {
         mutateSettings { $0.ShowBookName = value }
         reloadAll()
+        restylePassage()
         refreshStatus()
     }
 
@@ -396,6 +407,8 @@ final class AppModel: ObservableObject {
 
     func clickVerse(pane: PaneModel, index: Int, shift: Bool, command: Bool) {
         activate(pane)
+        // A toolbar list may still hold the keyboard, which would swallow the arrow keys.
+        focusReader()
         guard pane.rows.indices.contains(index) else { return }
         if shift {
             addRange(pane, pane.anchor, index)
@@ -478,14 +491,8 @@ final class AppModel: ObservableObject {
                     next.append(SearchHit(
                         verse: hit,
                         translationId: info.id,
-                        plain: heading + " " + hit.text,
-                        attributed: VerseFormatter.highlight(
-                            heading: heading,
-                            text: hit.text,
-                            terms: terms,
-                            fontName: settings.FontName,
-                            size: settings.FontSize
-                        )
+                        heading: heading,
+                        terms: terms
                     ))
                 }
                 found += hits.count
@@ -503,6 +510,8 @@ final class AppModel: ObservableObject {
 
     func selectSearchHit(_ hit: SearchHit, shift: Bool, command: Bool) {
         guard let index = search.hits.firstIndex(where: { $0.id == hit.id }) else { return }
+        // Leave the word box, so ⌘C copies the selected verses and not the search word.
+        window?.makeFirstResponder(nil)
         if shift {
             let start = min(search.anchor, index)
             let end = max(search.anchor, index)
@@ -714,6 +723,7 @@ final class AppModel: ObservableObject {
     func openHistory(_ entry: HistoryEntry) {
         let columns = SettingsStore.entryColumns(entry)
         if columns.isEmpty { return }
+        if mode != .reader { showReader() }
         if columns.count == 1 {
             let column = columns[0]
             navigate(book: column.Book, chapter: column.Chapter, verse: max(1, column.Verse), recordHistory: true, focus: true)
@@ -732,7 +742,7 @@ final class AppModel: ObservableObject {
 
     func persist() {
         mutateSettings { settings in
-            settings.PaneTranslations = self.panes.map { $0.translationId ?? "" }
+            settings.PaneTranslations = self.paneTranslationsToSave()
             if let active = self.activePane {
                 settings.Book = active.book
                 settings.Chapter = active.chapter
@@ -785,7 +795,8 @@ final class AppModel: ObservableObject {
     }
 
     private func navigate(book: Int, chapter: Int, verse: Int, recordHistory: Bool, focus: Bool) {
-        if mode == .passage {
+        // The startup load does not record history, and must not close a pane opened meanwhile.
+        if recordHistory && mode != .reader {
             showReader()
         }
         guard let info = BibleCatalog.find(book) else {
@@ -820,7 +831,10 @@ final class AppModel: ObservableObject {
     private func rebuildPanes(load: Bool) {
         let previous = panes.map { ($0.translationId, $0.book, $0.chapter, $0.verse) }
         let count = min(4, max(1, settings.PaneCount))
-        mutateSettings { $0.PaneCount = count }
+        mutateSettings {
+            $0.PaneCount = count
+            $0.PaneTranslations = self.paneTranslationsToSave()
+        }
         var next: [PaneModel] = []
         for index in 0..<count {
             let pane = PaneModel()
@@ -845,6 +859,12 @@ final class AppModel: ObservableObject {
         if load {
             reloadAll()
         }
+    }
+
+    /// Open columns first, then the saved choices of columns that are not open now.
+    private func paneTranslationsToSave() -> [String] {
+        if translations.isEmpty { return settings.PaneTranslations }
+        return panes.map { $0.translationId ?? "" } + settings.PaneTranslations.dropFirst(panes.count)
     }
 
     private func reloadAll() {
@@ -1100,6 +1120,7 @@ final class AppModel: ObservableObject {
                 request: request,
                 settings: settings
             )
+            passage.shown = (request, columns)
             passage.body = rendered.text
             passage.bodyToken += 1
             status = rendered.status
@@ -1107,6 +1128,19 @@ final class AppModel: ObservableObject {
         } catch {
             status = error.localizedDescription
         }
+    }
+
+    /// Redraws the shown passage after a font or heading option changes.
+    private func restylePassage() {
+        guard let shown = passage.shown,
+              let rendered = try? PassageRenderer.build(
+                  cache: cache,
+                  columns: shown.columns,
+                  request: shown.request,
+                  settings: settings
+              ) else { return }
+        passage.body = rendered.text
+        passage.bodyToken += 1
     }
 
     private func applyPreferredSearchVersions() {
@@ -1275,6 +1309,12 @@ final class AppModel: ObservableObject {
         historyIndex = index
     }
 
+    private static let historyDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
+    }()
+
     private func formatHistory(_ entry: HistoryEntry) -> String {
         let names = SettingsStore.entryColumns(entry).map { column -> String in
             guard let book = BibleCatalog.find(column.Book) else { return "?" }
@@ -1282,9 +1322,7 @@ final class AppModel: ObservableObject {
         }
         let name = names.joined(separator: ", ")
         guard let started = entry.Started else { return name }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return name + "  " + formatter.string(from: started)
+        return name + "  " + Self.historyDateFormatter.string(from: started)
     }
 
     private func restore(_ window: NSWindow) {

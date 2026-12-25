@@ -202,8 +202,15 @@ enum BibleCatalog {
     }
 
     private static func normalizePassageText(_ text: String) -> String {
-        // Copy/paste and smart punctuation often use en/em dashes instead of "-".
-        text
+        // Copy/paste and smart punctuation often use en/em dashes instead of "-",
+        // and a Korean keyboard can produce full-width digits and commas.
+        String(text.map { character -> Character in
+            guard let scalar = character.unicodeScalars.first,
+                  character.unicodeScalars.count == 1,
+                  (0xFF10...0xFF19).contains(scalar.value) || scalar.value == 0xFF0C,
+                  let plain = Unicode.Scalar(scalar.value - 0xFEE0) else { return character }
+            return Character(plain)
+        })
             .replacingOccurrences(of: "\u{2013}", with: "-")
             .replacingOccurrences(of: "\u{2014}", with: "-")
             .replacingOccurrences(of: "\u{2212}", with: "-")

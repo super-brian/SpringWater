@@ -89,8 +89,21 @@ enum VerseFormatter {
 }
 
 final class TranslationBible {
+    private struct ChapterKey: Hashable, Comparable {
+        let book: Int
+        let chapter: Int
+
+        static func < (left: ChapterKey, right: ChapterKey) -> Bool {
+            (left.book, left.chapter) < (right.book, right.chapter)
+        }
+    }
+
     let info: TranslationInfo
-    private var chapters: [String: [VerseEntry]] = [:]
+    private var chapters: [ChapterKey: [VerseEntry]] = [:]
+    /// Lowercase UTF-8 of every verse, in the same order as `chapters`. Built by the first search.
+    private lazy var searchable: [ChapterKey: [[UInt8]]] = chapters.mapValues { verses in
+        verses.map { Self.searchBytes($0.text) }
+    }
 
     private init(info: TranslationInfo) {
         self.info = info
@@ -101,10 +114,10 @@ final class TranslationBible {
         for file in info.files {
             let data = try Data(contentsOf: file)
             let text = decodeBdf(data)
-            for raw in text.split(whereSeparator: \.isNewline) {
-                let line = raw.hasSuffix("\r") ? raw.dropLast() : raw
+            // Bytes, not Characters: a translation has about 31,000 lines.
+            for line in Array(text.utf8).split(whereSeparator: { $0 == 0x0A || $0 == 0x0D }) {
                 guard let entry = parseVerseLine(line) else { continue }
-                let key = "\(entry.book)-\(entry.chapter)"
+                let key = ChapterKey(book: entry.book, chapter: entry.chapter)
                 bible.chapters[key, default: []].append(entry)
             }
         }
@@ -115,27 +128,23 @@ final class TranslationBible {
     }
 
     func chapter(_ book: Int, _ chapter: Int) -> [VerseEntry] {
-        chapters["\(book)-\(chapter)"] ?? []
+        chapters[ChapterKey(book: book, chapter: chapter)] ?? []
     }
 
     func search(terms: [String], matchAll: Bool, fromBook: Int, toBook: Int, limit: Int) -> [VerseEntry] {
         if terms.isEmpty || limit <= 0 { return [] }
         let start = min(fromBook, toBook)
         let end = max(fromBook, toBook)
+        let needles = terms.map(Self.searchBytes)
         var hits: [VerseEntry] = []
-        let keys = chapters.keys.sorted { left, right in
-            let a = splitKey(left)
-            let b = splitKey(right)
-            if a.0 != b.0 { return a.0 < b.0 }
-            return a.1 < b.1
-        }
-        for key in keys {
-            let parts = splitKey(key)
-            if parts.0 < start || parts.0 > end { continue }
-            for verse in chapters[key] ?? [] {
+        for key in chapters.keys.sorted() {
+            if key.book < start || key.book > end { continue }
+            let texts = searchable[key] ?? []
+            for (index, verse) in (chapters[key] ?? []).enumerated() {
+                let text = texts[index]
                 let matched = matchAll
-                    ? terms.allSatisfy { verse.text.range(of: $0, options: .caseInsensitive) != nil }
-                    : terms.contains { verse.text.range(of: $0, options: .caseInsensitive) != nil }
+                    ? needles.allSatisfy { Self.contains(text, $0) }
+                    : needles.contains { Self.contains(text, $0) }
                 if !matched { continue }
                 hits.append(verse)
                 if hits.count >= limit { return hits }
@@ -144,9 +153,17 @@ final class TranslationBible {
         return hits
     }
 
-    private func splitKey(_ key: String) -> (Int, Int) {
-        let parts = key.split(separator: "-")
-        return (Int(parts.first ?? "0") ?? 0, Int(parts.dropFirst().first ?? "0") ?? 0)
+    private static func searchBytes(_ text: String) -> [UInt8] {
+        Array(text.precomposedStringWithCanonicalMapping.lowercased().utf8)
+    }
+
+    private static func contains(_ text: [UInt8], _ term: [UInt8]) -> Bool {
+        if term.isEmpty || text.count < term.count { return false }
+        return text.withUnsafeBytes { haystack in
+            term.withUnsafeBytes { needle in
+                memmem(haystack.baseAddress!, haystack.count, needle.baseAddress!, needle.count) != nil
+            }
+        }
     }
 }
 
@@ -348,49 +365,40 @@ private func decodeBdf(_ data: Data) -> String {
     return String(data: data, encoding: .isoLatin1) ?? ""
 }
 
-private func parseVerseLine(_ line: Substring) -> VerseEntry? {
-    func digit(_ character: Character) -> Bool { character >= "0" && character <= "9" }
+/// Reads "01창 1:1 text": a two-digit book, its abbreviation, chapter, colon, verse, text.
+private func parseVerseLine(_ line: ArraySlice<UInt8>) -> VerseEntry? {
     var index = line.startIndex
-    guard index < line.endIndex, digit(line[index]) else { return nil }
-    let bookStart = index
-    index = line.index(after: index)
-    guard index < line.endIndex, digit(line[index]) else { return nil }
-    index = line.index(after: index)
-    guard let book = Int(line[bookStart..<index]) else { return nil }
+
+    func isDigit(_ byte: UInt8) -> Bool { byte >= 0x30 && byte <= 0x39 }
+    func isSpace(_ byte: UInt8) -> Bool { byte == 0x20 || (byte >= 0x09 && byte <= 0x0D) }
+    func skipSpaces() {
+        while index < line.endIndex, isSpace(line[index]) { index += 1 }
+    }
+    func number() -> Int? {
+        let start = index
+        while index < line.endIndex, isDigit(line[index]) { index += 1 }
+        return Int(String(decoding: line[start..<index], as: UTF8.self))
+    }
+
+    guard line.count > 2, isDigit(line[index]), isDigit(line[index + 1]) else { return nil }
+    let book = Int(line[index] - 0x30) * 10 + Int(line[index + 1] - 0x30)
+    index += 2
     let abbrStart = index
-    while index < line.endIndex, !line[index].isWhitespace {
-        index = line.index(after: index)
-    }
+    while index < line.endIndex, !isSpace(line[index]) { index += 1 }
     if index == abbrStart { return nil }
-    let abbr = String(line[abbrStart..<index])
-    while index < line.endIndex, line[index].isWhitespace {
-        index = line.index(after: index)
+    let abbr = String(decoding: line[abbrStart..<index], as: UTF8.self)
+    skipSpaces()
+    guard let chapter = number() else { return nil }
+    skipSpaces()
+    if line[index...].starts(with: [0x3A]) {
+        index += 1
+    } else if line[index...].starts(with: [0xEF, 0xBC, 0x9A]) { // full-width colon
+        index += 3
+    } else {
+        return nil
     }
-    let chapterStart = index
-    while index < line.endIndex, digit(line[index]) {
-        index = line.index(after: index)
-    }
-    if index == chapterStart { return nil }
-    guard let chapter = Int(line[chapterStart..<index]) else { return nil }
-    while index < line.endIndex, line[index].isWhitespace {
-        index = line.index(after: index)
-    }
-    guard index < line.endIndex else { return nil }
-    let colon = line[index]
-    guard colon == ":" || colon == "\u{FF1A}" else { return nil }
-    index = line.index(after: index)
-    while index < line.endIndex, line[index].isWhitespace {
-        index = line.index(after: index)
-    }
-    let verseStart = index
-    while index < line.endIndex, digit(line[index]) {
-        index = line.index(after: index)
-    }
-    if index == verseStart { return nil }
-    guard let verse = Int(line[verseStart..<index]) else { return nil }
-    if index < line.endIndex, line[index].isWhitespace {
-        index = line.index(after: index)
-    }
-    let text = String(line[index...]).trimmingCharacters(in: .whitespaces)
+    skipSpaces()
+    guard let verse = number() else { return nil }
+    let text = String(decoding: line[index...], as: UTF8.self).trimmingCharacters(in: .whitespaces)
     return VerseEntry(book: book, abbr: abbr, chapter: chapter, verse: verse, text: text)
 }

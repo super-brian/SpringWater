@@ -31,7 +31,14 @@ struct SearchPaneView: View {
         .padding(.top, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
-        .onChange(of: model.searchFocus) { _, _ in
+        // Switching modes creates this view after searchFocus has changed, so onChange
+        // alone misses the request that opened it.
+        .onAppear { focusFirstWord() }
+        .onChange(of: model.searchFocus) { _, _ in focusFirstWord() }
+    }
+
+    private func focusFirstWord() {
+        DispatchQueue.main.async {
             wordFocused = true
             DispatchQueue.main.async {
                 NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
@@ -175,7 +182,13 @@ struct SearchPaneView: View {
     }
 
     private func hitRow(_ hit: SearchHit) -> some View {
-        Text(hit.attributed)
+        Text(VerseFormatter.highlight(
+            heading: hit.heading,
+            text: hit.verse.text,
+            terms: hit.terms,
+            fontName: model.settings.FontName,
+            size: model.settings.FontSize
+        ))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 2)
             .padding(.bottom, search.blankLine ? 12 : 2)

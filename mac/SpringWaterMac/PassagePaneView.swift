@@ -39,7 +39,7 @@ enum PassageRenderer {
                 if totalShown + verses.count >= verseLimit { truncated = true }
                 totalShown += verses.count
                 let adjacent = previousPart.map { areAdjacent($0, part) } ?? false
-                if let previousPart, !adjacent {
+                if previousPart != nil, !adjacent {
                     result.append(NSAttributedString(string: "\n\n", attributes: [.font: font]))
                     versionOnNextVerse = true
                 }
@@ -219,7 +219,14 @@ struct PassagePaneView: View {
         .padding(.top, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
-        .onChange(of: model.passageFocus) { _, _ in
+        // Switching modes creates this view after passageFocus has changed, so onChange
+        // alone misses the request that opened it.
+        .onAppear { focusReference() }
+        .onChange(of: model.passageFocus) { _, _ in focusReference() }
+    }
+
+    private func focusReference() {
+        DispatchQueue.main.async {
             referenceFocused = true
             DispatchQueue.main.async {
                 NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)

@@ -146,11 +146,15 @@ private struct CommandBar: View {
     }
 
     private func textButton(_ title: String, _ help: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.plain)
-            .fontWeight(.semibold)
-            .padding(.horizontal, 4)
-            .help(help)
+        Button(action: action) {
+            Text(title)
+                .padding(.horizontal, 4)
+                .frame(height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fontWeight(.semibold)
+        .help(help)
     }
 
     private func bookBox<Content: View>(active: Bool, @ViewBuilder content: () -> Content) -> some View {
@@ -177,6 +181,8 @@ private struct ModeButton: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(on ? Theme.selectFill : Color.clear)
+                .frame(height: 32)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(title)
@@ -194,15 +200,19 @@ private struct ExampleSheet: View {
             Text("[창 12:1,3,5,9] (절을 각각, 최대 5절)")
             Text("[창 12] 또는 [창 12:] (창세기 12장 전체)")
             Text("[창 5-7] 또는 [창 5:-7:] (창세기 5장부터 7장까지)")
-            Text("Esc 나 Enter 키를 치면 닫힙니다.")
-                .padding(.top, 8)
+            HStack {
+                Text("Esc 나 Enter 키를 치면 닫힙니다.")
+                Spacer()
+                Button("닫기") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 8)
         }
         .font(Theme.font("Malgun Gothic", size: 14))
         .padding(18)
         .frame(minWidth: 420)
-        .onExitCommand { dismiss() }
-        .onKeyPress(.escape) { dismiss(); return .handled }
-        .onKeyPress(.return) { dismiss(); return .handled }
+        // A button takes one shortcut, so Esc has its own invisible one.
+        .background(Button("") { dismiss() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true))
     }
 }
 
