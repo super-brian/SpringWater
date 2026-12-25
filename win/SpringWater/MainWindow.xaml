@@ -8,9 +8,10 @@
         MinHeight="480"
         MinWidth="800"
         Icon="Resources/SpringWater.ico"
+        FontFamily="{x:Static local:AppFonts.Default}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextFormattingMode="Ideal"
         TextOptions.TextRenderingMode="ClearType"
         RenderOptions.ClearTypeHint="Enabled"
         WindowStartupLocation="CenterScreen"
@@ -51,10 +52,8 @@
                 <MenuItem x:Name="BookNameMenu" Header="책명 표시" IsCheckable="True" Click="DisplayOption_OnClick" />
                 <MenuItem x:Name="BlankLineMenu" Header="절 사이 빈 줄" IsCheckable="True" Click="DisplayOption_OnClick" />
                 <Separator />
-                <MenuItem Header="글꼴">
-                    <MenuItem Header="Malgun Gothic" Tag="Malgun Gothic" Click="Font_OnClick" />
-                    <MenuItem Header="Gulim" Tag="Gulim" Click="Font_OnClick" />
-                    <MenuItem Header="Batang" Tag="Batang" Click="Font_OnClick" />
+                <MenuItem x:Name="FontMenu" Header="글꼴" SubmenuOpened="FontMenu_OnSubmenuOpened">
+                    <MenuItem Header="..." IsEnabled="False" />
                 </MenuItem>
                 <MenuItem Header="글꼴 크게" Click="FontBigger_OnClick" />
                 <MenuItem Header="글꼴 작게" Click="FontSmaller_OnClick" />
@@ -70,6 +69,7 @@
                 <Separator />
                 <MenuItem x:Name="HistoryMenu" Header="히스토리" />
             </MenuItem>
+            <MenuItem Header="도움말(_H)" Click="Help_OnClick" />
         </Menu>
 
         <StatusBar DockPanel.Dock="Bottom">
@@ -78,8 +78,8 @@
             </StatusBarItem>
         </StatusBar>
 
-        <ToolBarTray DockPanel.Dock="Top">
-            <ToolBar>
+        <ToolBarTray x:Name="MainToolBarTray" DockPanel.Dock="Top" SizeChanged="MainToolBarTray_OnSizeChanged">
+            <ToolBar x:Name="MainToolBar">
                 <ToggleButton x:Name="ReaderModeButton" Style="{StaticResource ModeButton}" Content="성경보기" ToolTip="성경보기" Click="ShowReader_OnClick" IsChecked="True" />
                 <ToggleButton x:Name="SearchModeButton" Style="{StaticResource ModeButton}" Content="단어로성구찾기" ToolTip="단어로성구찾기" Click="Search_OnClick" />
                 <ToggleButton x:Name="PassageModeButton" Style="{StaticResource ModeButton}" Content="장절로성구찾기" ToolTip="장절로성구찾기" Click="PassageMode_OnClick" />
@@ -92,11 +92,11 @@
                 <Button x:Name="PrevChapterButton" ToolTip="이전 장" Click="PrevChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72B;" FontSize="14" Padding="8,2" />
                 <TextBlock x:Name="OldBookLabel" Text="구약" Margin="8,0,4,0" VerticalAlignment="Center" />
                 <Border x:Name="OldBookFrame" Margin="0,1,2,1" Padding="1" BorderThickness="0" Background="Transparent" SnapsToDevicePixels="True" VerticalAlignment="Center">
-                    <ComboBox x:Name="OldBookCombo" Width="188" ToolTip="구약" DisplayMemberPath="Label" SelectionChanged="OldBookCombo_OnSelectionChanged" IsKeyboardFocusWithinChanged="BookCombo_OnFocusChanged" />
+                    <ComboBox x:Name="OldBookCombo" Width="160" ToolTip="구약" DisplayMemberPath="Label" SelectionChanged="OldBookCombo_OnSelectionChanged" IsKeyboardFocusWithinChanged="BookCombo_OnFocusChanged" />
                 </Border>
                 <TextBlock x:Name="NewBookLabel" Text="신약" Margin="8,0,4,0" VerticalAlignment="Center" />
                 <Border x:Name="NewBookFrame" Margin="0,1,0,1" Padding="1" BorderThickness="0" Background="Transparent" SnapsToDevicePixels="True" VerticalAlignment="Center">
-                    <ComboBox x:Name="NewBookCombo" Width="188" ToolTip="신약" DisplayMemberPath="Label" SelectionChanged="NewBookCombo_OnSelectionChanged" IsKeyboardFocusWithinChanged="BookCombo_OnFocusChanged" />
+                    <ComboBox x:Name="NewBookCombo" Width="160" ToolTip="신약" DisplayMemberPath="Label" SelectionChanged="NewBookCombo_OnSelectionChanged" IsKeyboardFocusWithinChanged="BookCombo_OnFocusChanged" />
                 </Border>
                 <ComboBox x:Name="ChapterCombo" Width="64" Margin="6,0,0,0" SelectionChanged="ChapterCombo_OnSelectionChanged" />
                 <Button x:Name="NextChapterButton" Margin="6,0,0,0" ToolTip="다음 장" Click="NextChapter_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE72A;" FontSize="14" Padding="8,2" />

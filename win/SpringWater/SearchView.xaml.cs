@@ -9,15 +9,11 @@ public partial class SearchView : UserControl
 {
     private const int HitLimit = 3000;
 
-    private static readonly Brush SelectedBrush = Freeze(Color.FromRgb(214, 228, 240));
-
-    private readonly List<HitRow> _hits = [];
+    private readonly List<SearchHitRow> _hits = [];
     private BibleCache? _cache;
     private bool _ready;
     private bool _adjustingScope;
     private int _anchorIndex;
-    private FontFamily _fontFamily = new("Malgun Gothic");
-    private double _fontSize = 15;
 
     public SearchView()
     {
@@ -34,8 +30,6 @@ public partial class SearchView : UserControl
     public event EventHandler<PassageHit>? VerseChosen;
 
     public event EventHandler? ReaderVersionsRequested;
-
-    public event EventHandler<IReadOnlyList<string>>? VersionSetRequested;
 
     public event EventHandler<SearchFindEntry>? FindHistoryRequested;
 
@@ -160,22 +154,15 @@ public partial class SearchView : UserControl
 
     public void ApplyStyle(AppSettings settings)
     {
-        _fontFamily = new FontFamily(settings.FontName);
-        _fontSize = settings.FontSize;
-        Word1.FontFamily = _fontFamily;
-        Word2.FontFamily = _fontFamily;
-        Word3.FontFamily = _fontFamily;
-        Word1.FontSize = _fontSize;
-        Word2.FontSize = _fontSize;
-        Word3.FontSize = _fontSize;
-        foreach (var child in ResultsPanel.Children)
-        {
-            if (child is TextBlock block)
-            {
-                block.FontFamily = _fontFamily;
-                block.FontSize = _fontSize;
-            }
-        }
+        var family = AppFonts.Resolve(settings.FontName);
+        Word1.FontFamily = family;
+        Word2.FontFamily = family;
+        Word3.FontFamily = family;
+        Word1.FontSize = settings.FontSize;
+        Word2.FontSize = settings.FontSize;
+        Word3.FontSize = settings.FontSize;
+        ResultsList.FontFamily = family;
+        ResultsList.FontSize = settings.FontSize;
     }
 
     public void FocusFirstWord()
@@ -324,7 +311,6 @@ public partial class SearchView : UserControl
 
         if (ClearFirst.IsChecked == true)
         {
-            ResultsPanel.Children.Clear();
             _hits.Clear();
             _anchorIndex = 0;
         }
@@ -348,7 +334,7 @@ public partial class SearchView : UserControl
                 var hits = _cache.Get(info).Search(terms, matchAll, fromBook.Number, toBook.Number, remaining);
                 foreach (var hit in hits)
                 {
-                    ResultsPanel.Children.Add(CreateHit(hit, info.Id, info.ShortName, showVersion, terms, gap));
+                    _hits.Add(new SearchHitRow(hit, info.Id, showVersion ? info.ShortName : null, terms, gap));
                 }
 
                 found += hits.Count;
@@ -363,9 +349,9 @@ public partial class SearchView : UserControl
         finally
         {
             Mouse.OverrideCursor = null;
+            ShowHits();
         }
 
-        ResultScroll.ScrollToTop();
         StatusChanged?.Invoke(this, remaining <= 0
             ? $"Showing the first {HitLimit} verses."
             : $"{found} verses.");
@@ -382,35 +368,23 @@ public partial class SearchView : UserControl
         return _hits.Where(hit => hit.Selected).Select(hit => hit.Plain).ToList();
     }
 
-    private TextBlock CreateHit(VerseEntry hit, string translationId, string shortName, bool showVersion, IReadOnlyList<string> terms, double gap)
+    private void ShowHits()
     {
-        var heading = VerseFormatter.Heading(hit, showBook: true, showVersion, showVersion ? shortName : null);
-        var row = new HitRow
-        {
-            Verse = hit,
-            TranslationId = translationId,
-            Plain = heading + " " + hit.Text,
-        };
-        var block = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 1, 0, gap),
-            Padding = new Thickness(2, 0, 2, 0),
-            FontFamily = _fontFamily,
-            FontSize = _fontSize,
-            Tag = row,
-            Background = Brushes.Transparent,
-        };
-        row.Block = block;
-        VerseFormatter.Fill(block, heading, hit.Text, terms);
-        block.PreviewMouseLeftButtonDown += Hit_OnMouseDown;
-        _hits.Add(row);
-        return block;
+        // The list is replaced as a whole, because one search can add thousands of rows.
+        ResultsList.ItemsSource = null;
+        ResultsList.ItemsSource = _hits;
+        ResultScroll()?.ScrollToTop();
+    }
+
+    private ScrollViewer? ResultScroll()
+    {
+        ResultsList.ApplyTemplate();
+        return ResultsList.Template.FindName("ResultScroll", ResultsList) as ScrollViewer;
     }
 
     private void Hit_OnMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not TextBlock { Tag: HitRow row })
+        if (sender is not TextBlock { DataContext: SearchHitRow row })
         {
             return;
         }
@@ -433,7 +407,7 @@ public partial class SearchView : UserControl
         }
 
         // Leave the word box, so Ctrl+C copies the selected verses and not the search word.
-        ResultScroll.Focus();
+        ResultScroll()?.Focus();
         var modifiers = Keyboard.Modifiers;
         if ((modifiers & ModifierKeys.Shift) != 0)
         {
@@ -459,7 +433,6 @@ public partial class SearchView : UserControl
             _anchorIndex = index;
         }
 
-        PaintSelection();
         e.Handled = true;
     }
 
@@ -476,34 +449,6 @@ public partial class SearchView : UserControl
         {
             _hits[i].Selected = true;
         }
-    }
-
-    private void PaintSelection()
-    {
-        foreach (var hit in _hits)
-        {
-            hit.Block.Background = hit.Selected ? SelectedBrush : Brushes.Transparent;
-        }
-    }
-
-    private static SolidColorBrush Freeze(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
-    }
-
-    private sealed class HitRow
-    {
-        public required VerseEntry Verse { get; init; }
-
-        public required string TranslationId { get; init; }
-
-        public required string Plain { get; init; }
-
-        public TextBlock Block { get; set; } = null!;
-
-        public bool Selected { get; set; }
     }
 
     private List<string> ReadTerms()

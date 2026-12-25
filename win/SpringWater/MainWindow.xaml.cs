@@ -5,7 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace SpringWater;
 
@@ -31,6 +33,8 @@ public partial class MainWindow : Window, IBibleHost
     private bool _verseSync;
     private bool _searchOpen;
     private bool _passageOpen;
+    private bool _fontMenuReady;
+    private HelpWindow? _help;
 
     public MainWindow()
     {
@@ -53,10 +57,8 @@ public partial class MainWindow : Window, IBibleHost
         };
         PassagePanel.ReferenceSubmitted += (_, text) => GoToReference(text);
         PassagePanel.ReaderVersionsRequested += (_, _) => ApplyPassageVersionChoice(ReaderVersionIds());
-        PassagePanel.VersionSetRequested += (_, ids) => ApplyPassageVersionChoice(ids);
         PassagePanel.FindHistoryRequested += (_, entry) => ApplyPassageFind(entry);
         SearchPanel.ReaderVersionsRequested += (_, _) => ApplySearchVersionChoice(ReaderVersionIds());
-        SearchPanel.VersionSetRequested += (_, ids) => ApplySearchVersionChoice(ids);
         SearchPanel.FindHistoryRequested += (_, entry) => ApplySearchFind(entry);
         SearchPanel.FindRecorded += (_, entry) => RememberSearchFind(entry);
         OldBookCombo.ItemsSource = BibleCatalog.Books.Where(book => book.Number <= 39).ToList();
@@ -87,10 +89,6 @@ public partial class MainWindow : Window, IBibleHost
         StatusText.Text = _translations.Count == 0
             ? "No .bdf files were found next to the program."
             : $"Loaded {_translations.Count} translations from {folder}";
-        _settings.PassageVersionSets ??= [];
-        _settings.SearchVersionSets ??= [];
-        _settings.SearchFindHistory ??= [];
-        _settings.PassageFindHistory ??= [];
         PassagePanel.EnsureReady(_translations);
         SearchPanel.EnsureReady(_translations);
         RebuildPassageFindMenu();
@@ -157,12 +155,15 @@ public partial class MainWindow : Window, IBibleHost
         if (recordHistory)
         {
             PushHistory();
-            SettingsStore.Save(_settings);
         }
 
         SetModeTitle();
         var active = ActivePane();
         StatusText.Text = $"{info.Korean} {chapter}:{verse}  {active.SelectedTranslationName}";
+        if (recordHistory)
+        {
+            SaveSettings();
+        }
     }
 
     private void ApplyMenuFromSettings()
@@ -286,6 +287,33 @@ public partial class MainWindow : Window, IBibleHost
         {
             Mouse.OverrideCursor = null;
         }
+    }
+
+    private void MainToolBarTray_OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(FitHistoryCombo, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Gives the history list the room left on the toolbar, so it is not pushed into the overflow menu.</summary>
+    private void FitHistoryCombo()
+    {
+        if (HistoryCombo.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        const double smallest = 120;
+        const double chrome = 40;
+
+        // A toolbar only takes an item back from the overflow menu when its overflow mode changes.
+        ToolBar.SetOverflowMode(HistoryCombo, OverflowMode.Never);
+        HistoryCombo.Width = smallest;
+        MainToolBarTray.UpdateLayout();
+        var used = MainToolBar.Items.OfType<FrameworkElement>()
+            .Where(item => !ReferenceEquals(item, HistoryCombo))
+            .Sum(item => item.DesiredSize.Width);
+        HistoryCombo.Width = Math.Clamp(MainToolBarTray.ActualWidth - used - chrome, smallest, 420);
+        ToolBar.SetOverflowMode(HistoryCombo, OverflowMode.AsNeeded);
     }
 
     private void SyncToolbar(BibleBook book, int chapter)
@@ -574,7 +602,7 @@ public partial class MainWindow : Window, IBibleHost
 
         ApplyColumns(columns);
         PushHistory();
-        SettingsStore.Save(_settings);
+        SaveSettings();
         ActivePane().FocusCurrentVerse();
     }
 
@@ -856,6 +884,101 @@ public partial class MainWindow : Window, IBibleHost
         RestyleFindViews();
     }
 
+    private void FontMenu_OnSubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        // Checking every installed font for Korean takes a moment, so do it only when asked.
+        if (!_fontMenuReady)
+        {
+            _fontMenuReady = true;
+            RebuildFontMenu();
+        }
+    }
+
+    private void RebuildFontMenu()
+    {
+        FontMenu.Items.Clear();
+        var selected = _settings.FontName;
+        var fonts = Fonts.SystemFontFamilies
+            .Where(SupportsHangul)
+            .Select(family => new FontChoice(FontSource(family), FontDisplayName(family)))
+            .Where(font => !AppFonts.IsDefault(font.Source) && !AppFonts.IsDefault(font.DisplayName))
+            .GroupBy(font => font.Source, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .OrderBy(font => font.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        fonts.Insert(0, new FontChoice(AppFonts.DefaultName, AppFonts.DefaultName));
+
+        if (!AppFonts.IsDefault(selected)
+            && fonts.All(font => !string.Equals(font.Source, selected, StringComparison.OrdinalIgnoreCase)))
+        {
+            fonts.Insert(1, new FontChoice(selected, selected));
+        }
+
+        foreach (var font in fonts)
+        {
+            var item = new MenuItem
+            {
+                Header = font.DisplayName,
+                Tag = font.Source,
+                IsCheckable = true,
+                IsChecked = IsSelectedFont(font.Source, selected),
+            };
+            item.Click += Font_OnClick;
+            FontMenu.Items.Add(item);
+        }
+    }
+
+    private static bool IsSelectedFont(string source, string selected)
+    {
+        if (AppFonts.IsDefault(source) || AppFonts.IsDefault(selected))
+        {
+            return AppFonts.IsDefault(source) && AppFonts.IsDefault(selected);
+        }
+
+        return string.Equals(source, selected, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool SupportsHangul(FontFamily family)
+    {
+        foreach (var typeface in family.GetTypefaces())
+        {
+            if (typeface.TryGetGlyphTypeface(out var glyph)
+                && glyph.CharacterToGlyphMap.ContainsKey('가'))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string FontSource(FontFamily family)
+    {
+        var source = family.Source;
+        var slash = source.LastIndexOf('/');
+        return slash >= 0 ? source[(slash + 1)..] : source;
+    }
+
+    private static string FontDisplayName(FontFamily family)
+    {
+        if (family.FamilyNames.TryGetValue(XmlLanguage.GetLanguage("ko-KR"), out var korean)
+            && !string.IsNullOrWhiteSpace(korean))
+        {
+            return korean;
+        }
+
+        if (family.FamilyNames.TryGetValue(XmlLanguage.GetLanguage("en-US"), out var english)
+            && !string.IsNullOrWhiteSpace(english))
+        {
+            return english;
+        }
+
+        return FontSource(family);
+    }
+
+    private sealed record FontChoice(string Source, string DisplayName);
+
     private void Font_OnClick(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem { Tag: string fontName })
@@ -864,6 +987,11 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         _settings.FontName = fontName;
+        foreach (MenuItem item in FontMenu.Items)
+        {
+            item.IsChecked = item.Tag is string name && IsSelectedFont(name, fontName);
+        }
+
         ReloadPanes();
         RestyleFindViews();
     }
@@ -1155,6 +1283,7 @@ public partial class MainWindow : Window, IBibleHost
             _settings.SearchFindHistory.RemoveRange(20, _settings.SearchFindHistory.Count - 20);
         }
 
+        SaveSettings();
         Dispatcher.BeginInvoke(new Action(RebuildSearchFindMenu));
     }
 
@@ -1245,6 +1374,7 @@ public partial class MainWindow : Window, IBibleHost
             _settings.PassageFindHistory.RemoveRange(20, _settings.PassageFindHistory.Count - 20);
         }
 
+        SaveSettings();
         Dispatcher.BeginInvoke(new Action(RebuildPassageFindMenu));
     }
 
@@ -1295,6 +1425,7 @@ public partial class MainWindow : Window, IBibleHost
 
         if (_passageOpen)
         {
+            CopyPassageSelection();
             return;
         }
 
@@ -1334,6 +1465,21 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         StatusText.Text = lines.Count == 1 ? "Copied 1 verse" : "Copied " + lines.Count + " verses";
+    }
+
+    private void CopyPassageSelection()
+    {
+        var text = PassagePanel.SelectedText;
+        if (text.Length == 0)
+        {
+            StatusText.Text = "성경절을 선택하지 않았습니다.";
+            return;
+        }
+
+        if (TryCopy([text]))
+        {
+            StatusText.Text = "선택한 본문을 복사했습니다.";
+        }
     }
 
     private bool TryCopy(IEnumerable<string> lines)
@@ -1429,6 +1575,9 @@ public partial class MainWindow : Window, IBibleHost
         NextBookButton.Visibility = nav;
         HistoryLabel.Visibility = nav;
         HistoryCombo.Visibility = nav;
+
+        // The buttons just shown have no size until the next layout.
+        Dispatcher.BeginInvoke(FitHistoryCombo, DispatcherPriority.Loaded);
     }
 
     private static void SetModeButton(System.Windows.Controls.Primitives.ToggleButton button, bool on)
@@ -1469,6 +1618,18 @@ public partial class MainWindow : Window, IBibleHost
         Close();
     }
 
+    private void Help_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_help is null)
+        {
+            _help = new HelpWindow { Owner = this };
+            _help.Closed += (_, _) => _help = null;
+        }
+
+        _help.Show();
+        _help.Activate();
+    }
+
     private void Window_OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (_panes.Count > 0)
@@ -1482,7 +1643,15 @@ public partial class MainWindow : Window, IBibleHost
         }
 
         RememberWindowPlacement();
-        SettingsStore.Save(_settings);
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        if (!SettingsStore.Save(_settings))
+        {
+            StatusText.Text = "설정을 저장하지 못했습니다.";
+        }
     }
 
     private void RememberWindowPlacement()

@@ -22,7 +22,7 @@ Windows에서는 이 창이 앞에 있으면 제목 표시줄이 흰색이고, �
 
 구약과 신약은 책 목록이 따로 있습니다. 책을 고르면 포커스가 현재 창으로 갑니다. 장 목록과 이전, 다음 단추로 현재 책을 이동합니다. `히스토리`에는 최근 100개의 창 조합이 남습니다. 연동이 켜져 있으면 `갈 6, 갈 6, 갈 6, 갈 6`처럼 보이고, 꺼져 있으면 `갈 6, 창 2, 갈 6, 마 5`처럼 각 창의 위치가 보입니다. 같은 조합은 하나만 남고, 가장 최근 것이 위에 옵니다. 처음 연 시각도 함께 보입니다. `찾기` > `히스토리`도 같은 목록입니다.
 
-보기 메뉴에서는 창 개수(1-4), 창 연동, 세로 배치, 번역판명, 책명, 절 사이 빈 줄, 글꼴(Malgun Gothic, Gulim, Batang)을 바꿉니다. A-와 A+는 글자 크기를 바꿉니다. 글꼴과 글자 크기는 두 찾기 화면에도 바로 적용됩니다. Mac에서는 세 글꼴 대신 Apple SD Gothic Neo, AppleGothic, AppleMyungjo로 보여 줍니다.
+보기 메뉴에서는 창 개수(1-4), 창 연동, 세로 배치, 번역판명, 책명, 절 사이 빈 줄, 글꼴을 바꿉니다. Windows의 기본 글꼴은 앱에 포함된 Pretendard이고, 설치한 한글 글꼴도 고를 수 있습니다. A-와 A+는 글자 크기를 바꿉니다. 글꼴과 글자 크기는 두 찾기 화면에도 바로 적용됩니다. Mac에서는 Apple SD Gothic Neo, AppleGothic, AppleMyungjo 중에서 고릅니다.
 
 ![성경보기. 마태복음 1장을 네 번역으로 연 화면](docs/reader.png)
 
@@ -105,7 +105,7 @@ On Windows, the title bar is white while this window is in front and gray when a
 
 The Old Testament and New Testament have separate book lists. Choosing a book moves focus to the active pane. Chapter, previous, and next buttons move through the active book. `히스토리` keeps the last 100 pane combinations. With linking on, an item looks like `갈 6, 갈 6, 갈 6, 갈 6`. With linking off, it shows each pane, such as `갈 6, 창 2, 갈 6, 마 5`. The same combination is stored once, with the latest at the top, and the time it was first opened. `찾기` > `히스토리` is the same list.
 
-View menu: pane count (1-4), link panes, vertical layout, translation name, book name, blank line between verses, and font (Malgun Gothic, Gulim, or Batang). A- and A+ change the size. The font and size also apply to both find screens right away. The Mac app shows Apple SD Gothic Neo, AppleGothic, and AppleMyungjo in place of the three fonts.
+View menu: pane count (1-4), link panes, vertical layout, translation name, book name, blank line between verses, and font. On Windows the default is the bundled Pretendard, and installed Korean fonts are listed too. A- and A+ change the size. The font and size also apply to both find screens right away. The Mac app offers Apple SD Gothic Neo, AppleGothic, and AppleMyungjo.
 
 ![Bible reader, four translations of Matthew 1](docs/reader.png)
 

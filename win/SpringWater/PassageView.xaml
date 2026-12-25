@@ -6,7 +6,7 @@
              BorderThickness="0,1,0,0"
              UseLayoutRounding="True"
              SnapsToDevicePixels="True"
-             TextOptions.TextFormattingMode="Display"
+             TextOptions.TextFormattingMode="Ideal"
              TextOptions.TextRenderingMode="ClearType">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="6,4,6,2">

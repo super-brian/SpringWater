@@ -43,11 +43,15 @@
   </Target>
 
   <ItemGroup>
-    <Content Include="Resources\**\*" Exclude="Resources\SpringWater.ico">
+    <Content Include="Resources\**\*" Exclude="Resources\SpringWater.ico;Resources\*.otf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Remove="Resources\SpringWater.ico" />
+    <None Remove="Resources\Pretendard*.otf" />
     <Resource Include="Resources\SpringWater.ico" />
+    <Resource Include="Resources\Pretendard-Regular.otf" />
+    <Resource Include="Resources\Pretendard-SemiBold.otf" />
+    <Resource Include="Resources\Pretendard-Bold.otf" />
   </ItemGroup>
 
 </Project>

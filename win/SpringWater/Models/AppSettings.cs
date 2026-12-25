@@ -60,7 +60,7 @@ public sealed class AppSettings
 
     public int Verse { get; set; } = 1;
 
-    public string FontName { get; set; } = "Malgun Gothic";
+    public string FontName { get; set; } = AppFonts.DefaultName;
 
     public double FontSize { get; set; } = 16;
 

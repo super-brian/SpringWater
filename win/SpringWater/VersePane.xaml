@@ -4,7 +4,7 @@
              Background="#FFF3FDEE"
              UseLayoutRounding="True"
              SnapsToDevicePixels="True"
-             TextOptions.TextFormattingMode="Display"
+             TextOptions.TextFormattingMode="Ideal"
              TextOptions.TextRenderingMode="ClearType"
              PreviewMouseDown="Pane_OnPreviewMouseDown">
     <UserControl.Resources>
@@ -122,14 +122,15 @@
                  BorderThickness="0"
                  Background="Transparent"
                  HorizontalContentAlignment="Stretch"
-                 VirtualizingPanel.IsVirtualizing="False"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.ScrollUnit="Pixel"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 ScrollViewer.CanContentScroll="False"
+                 ScrollViewer.CanContentScroll="True"
                  SelectionMode="Multiple"
                  PreviewMouseLeftButtonDown="VerseList_OnPreviewMouseLeftButtonDown">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <StackPanel />
+                    <VirtualizingStackPanel />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>

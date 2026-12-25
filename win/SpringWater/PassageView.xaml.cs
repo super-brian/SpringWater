@@ -43,8 +43,6 @@ public partial class PassageView : UserControl
 
     public event EventHandler? ReaderVersionsRequested;
 
-    public event EventHandler<IReadOnlyList<string>>? VersionSetRequested;
-
     public event EventHandler<PassageFindEntry>? FindHistoryRequested;
 
     public string ReferenceText
@@ -52,6 +50,8 @@ public partial class PassageView : UserControl
         get => ReferenceBox.Text;
         set => ReferenceBox.Text = value ?? "";
     }
+
+    public string SelectedText => Body.Selection.Text.Trim();
 
     public void EnsureReady(IReadOnlyList<TranslationInfo> translations)
     {
@@ -182,7 +182,7 @@ public partial class PassageView : UserControl
         AppSettings settings)
     {
         _runs.Clear();
-        var family = new FontFamily(settings.FontName);
+        var family = AppFonts.Resolve(settings.FontName);
         var document = new FlowDocument
         {
             FontFamily = family,
@@ -202,10 +202,16 @@ public partial class PassageView : UserControl
             foreach (var part in request.Parts)
             {
                 var remaining = Math.Max(0, VerseLimit - totalShown);
-                var verses = Collect(bible, part, remaining);
-                if (totalShown + verses.Count >= VerseLimit)
+                // One extra verse shows whether anything is really left out.
+                var verses = Collect(bible, part, remaining + 1);
+                if (verses.Count > remaining)
                 {
                     truncated = true;
+                    verses.RemoveAt(verses.Count - 1);
+                    if (verses.Count == 0)
+                    {
+                        break;
+                    }
                 }
 
                 totalShown += verses.Count;
@@ -366,11 +372,6 @@ public partial class PassageView : UserControl
     private static List<VerseEntry> Collect(TranslationBible bible, PassagePart part, int limit)
     {
         var verses = new List<VerseEntry>();
-        if (limit <= 0)
-        {
-            return verses;
-        }
-
         foreach (var span in part.Spans)
         {
             foreach (var verse in bible.GetChapter(part.Book.Number, span.Chapter))

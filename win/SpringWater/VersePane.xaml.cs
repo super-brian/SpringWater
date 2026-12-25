@@ -26,10 +26,7 @@ public partial class VersePane : UserControl
     private int _pulseVersion;
     private VerseEntry? _current;
     private int _anchorIndex;
-    private int _suspendScroll;
     private bool _allowBringIntoView;
-    private int _scrollHookTries;
-    private bool _scrollHooked;
     private bool _suppress;
     private bool _blankLine;
     private SolidColorBrush _columnBrush = Freeze(PaneColors[0]);
@@ -40,7 +37,6 @@ public partial class VersePane : UserControl
         VerseList.SelectionChanged += (_, _) => MarkGrouped();
         VerseList.PreviewMouseWheel += VerseList_OnPreviewMouseWheel;
         VerseList.RequestBringIntoView += VerseList_OnRequestBringIntoView;
-        Loaded += (_, _) => HookScroll();
     }
 
     public event EventHandler? TranslationChanged;
@@ -48,8 +44,6 @@ public partial class VersePane : UserControl
     public event EventHandler? Activated;
 
     public event EventHandler? VerseSelected;
-
-    public event EventHandler<int>? TopVerseChanged;
 
     public int Book { get; private set; } = 1;
 
@@ -135,7 +129,7 @@ public partial class VersePane : UserControl
     public void ApplyStyle(AppSettings settings)
     {
         _blankLine = settings.BlankLine;
-        VerseList.FontFamily = new FontFamily(settings.FontName);
+        VerseList.FontFamily = AppFonts.Resolve(settings.FontName);
         VerseList.FontSize = settings.FontSize;
         VerseList.Padding = new Thickness(settings.Indent, 4, 8, 4);
         var style = new Style(typeof(ListBoxItem), (Style)FindResource("VerseItem"));
@@ -146,7 +140,6 @@ public partial class VersePane : UserControl
     public void ShowChapter(IReadOnlyList<VerseEntry> verses, AppSettings settings, string versionName)
     {
         ApplyStyle(settings);
-        _suspendScroll++;
         _rows.Clear();
         foreach (var verse in verses)
         {
@@ -164,7 +157,6 @@ public partial class VersePane : UserControl
         {
             SetCurrentRow(null);
             _anchorIndex = 0;
-            Dispatcher.BeginInvoke(ReleaseScrollSuspend, DispatcherPriority.Background);
             return;
         }
 
@@ -172,28 +164,16 @@ public partial class VersePane : UserControl
         VerseList.SelectedItems.Clear();
         SetCurrentRow(match);
         _anchorIndex = _rows.IndexOf(match);
-        Dispatcher.BeginInvoke(() =>
-        {
-            try
-            {
-                EnsureRowFullyVisible(match);
-            }
-            finally
-            {
-                ReleaseScrollSuspend();
-            }
-        }, DispatcherPriority.Loaded);
+        Dispatcher.BeginInvoke(() => EnsureRowFullyVisible(match), DispatcherPriority.Loaded);
     }
 
     public void ShowMessage(string message)
     {
-        _suspendScroll++;
         _rows.Clear();
         SetCurrentRow(null);
         _anchorIndex = 0;
         VerseList.ItemsSource = null;
         VerseList.ItemsSource = new[] { new VerseRow(null, message) };
-        Dispatcher.BeginInvoke(ReleaseScrollSuspend, DispatcherPriority.Background);
     }
 
     private void TranslationCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -529,41 +509,6 @@ public partial class VersePane : UserControl
         VerseList.Focus();
     }
 
-    private void HookScroll()
-    {
-        if (_scrollHooked)
-        {
-            return;
-        }
-
-        VerseList.ApplyTemplate();
-        if (FindScrollViewer(VerseList) is not ScrollViewer viewer)
-        {
-            if (_scrollHookTries++ < 5)
-            {
-                Dispatcher.BeginInvoke(HookScroll, DispatcherPriority.Loaded);
-            }
-
-            return;
-        }
-
-        _scrollHooked = true;
-        viewer.ScrollChanged += (_, e) =>
-        {
-            if (_suspendScroll > 0 || e.VerticalChange == 0)
-            {
-                return;
-            }
-
-            if (TopVerseNumber() is not int verse)
-            {
-                return;
-            }
-
-            TopVerseChanged?.Invoke(this, verse);
-        };
-    }
-
     private void VerseList_OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (e.Handled || FindScrollViewer(VerseList) is not ScrollViewer viewer)
@@ -590,26 +535,7 @@ public partial class VersePane : UserControl
             return;
         }
 
-        _suspendScroll++;
         viewer.ScrollToVerticalOffset(target);
-        Dispatcher.BeginInvoke(() =>
-        {
-            try
-            {
-                if (Math.Abs(viewer.VerticalOffset - target) > 0.5)
-                {
-                    viewer.ScrollToVerticalOffset(target);
-                }
-            }
-            finally
-            {
-                ReleaseScrollSuspend();
-                if (TopVerseNumber() is int verse)
-                {
-                    TopVerseChanged?.Invoke(this, verse);
-                }
-            }
-        }, DispatcherPriority.ContextIdle);
     }
 
     private void VerseList_OnRequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
@@ -717,47 +643,6 @@ public partial class VersePane : UserControl
         {
             _allowBringIntoView = false;
         }
-    }
-
-    private void ReleaseScrollSuspend()
-    {
-        if (_suspendScroll > 0)
-        {
-            _suspendScroll--;
-        }
-    }
-
-    private int? TopVerseNumber()
-    {
-        if (FindScrollViewer(VerseList) is not ScrollViewer viewer)
-        {
-            return null;
-        }
-
-        VerseRow? best = null;
-        var bestY = double.PositiveInfinity;
-        foreach (var row in _rows)
-        {
-            if (row.Entry is null)
-            {
-                continue;
-            }
-
-            if (VerseList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem item)
-            {
-                continue;
-            }
-
-            if (!TryOffsetInViewer(item, viewer, out var y) || y + item.ActualHeight <= 1 || y >= bestY)
-            {
-                continue;
-            }
-
-            bestY = y;
-            best = row;
-        }
-
-        return best?.Entry?.Verse;
     }
 
     private void SnapRowToTop(VerseRow row)
