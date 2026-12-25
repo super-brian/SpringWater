@@ -57,8 +57,8 @@ private struct CommandBar: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 ModeButton(title: "성경보기", on: model.mode == .reader) { model.showReader() }
-                ModeButton(title: "단어로성구찾기", on: model.mode == .search) { model.showSearch() }
-                ModeButton(title: "장절로성구찾기", on: model.mode == .passage) { model.showPassage() }
+                ModeButton(title: "단어로구절찾기", on: model.mode == .search) { model.showSearch() }
+                ModeButton(title: "장절로구절찾기", on: model.mode == .passage) { model.showPassage() }
                 barDivider
                 iconButton("doc.on.doc", "복사") { model.copySelection() }
                 textButton("A-", "글꼴 작게") { model.changeFontSize(-1) }
@@ -200,6 +200,7 @@ private struct ExampleSheet: View {
             Text("[창 12:1,3,5,9] (절을 각각, 최대 5절)")
             Text("[창 12] 또는 [창 12:] (창세기 12장 전체)")
             Text("[창 5-7] 또는 [창 5:-7:] (창세기 5장부터 7장까지)")
+            Text("[로마서 5장 18절] ('장'과 '절'을 써도 됩니다)")
             HStack {
                 Text("Esc 나 Enter 키를 치면 닫힙니다.")
                 Spacer()

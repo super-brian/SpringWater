@@ -382,11 +382,29 @@ public static class BibleCatalog
     {
         // Copy/paste and smart punctuation often use en/em dashes instead of '-',
         // and a Korean keyboard can produce full-width digits and commas.
-        return string.Concat(text.Select(ch => ch is (>= '\uFF10' and <= '\uFF19') or '\uFF0C' ? (char)(ch - 0xFEE0) : ch))
+        var plain = string.Concat(text.Select(ch => ch is (>= '\uFF10' and <= '\uFF19') or '\uFF0C' ? (char)(ch - 0xFEE0) : ch))
             .Replace('\u2013', '-')
             .Replace('\u2014', '-')
             .Replace('\u2212', '-')
             .Replace('\uFF0D', '-');
+
+        // "5장 18절부터 21절까지" reads as "5:18절-21절". The verse word stays
+        // until the book is known, so "창 5절" is not taken for a chapter.
+        plain = Regex.Replace(plain, @"([0-9])\s*[장편]\s*", "$1:");
+        plain = Regex.Replace(plain, @"([0-9:절])\s*(?:부터|에서|[~\uFF5E\u301C])\s*(?=[0-9])", "$1-");
+        return Regex.Replace(plain, @"([0-9:절])\s*까지", "$1");
+    }
+
+    /// <summary>Drops the verse word: "5:18절" is "5:18", and "3절" in a one-chapter book is "1:3".</summary>
+    private static string? DropVerseWord(string text, BibleBook book)
+    {
+        var plain = Regex.Replace(text, @"([0-9])\s*절", "$1");
+        if (plain == text || plain.Contains(':') || plain.Contains('：'))
+        {
+            return plain;
+        }
+
+        return book.Chapters == 1 ? "1:" + plain : null;
     }
 
     private static string StripAliasTrailer(string text)
@@ -471,10 +489,14 @@ public static class BibleCatalog
         return Regex.IsMatch(text, @"^\d+\s*[:：]");
     }
 
-    private static SpecResult TryParseSpec(string rest, BibleBook book, out PassagePart? part, out string error)
+    private static SpecResult TryParseSpec(string input, BibleBook book, out PassagePart? part, out string error)
     {
         part = null;
         error = string.Empty;
+        if (DropVerseWord(input, book) is not { } rest)
+        {
+            return SpecResult.NoMatch;
+        }
 
         var cross = Regex.Match(rest, @"^(\d+)\s*[:：]\s*(\d+)\s*-\s*(\d+)\s*[:：]\s*(\d+)\s*$");
         if (cross.Success)
@@ -541,7 +563,7 @@ public static class BibleCatalog
             return SpecResult.Ok;
         }
 
-        var colonRange = Regex.Match(rest, @"^(\d+)\s*[:：]\s*-\s*(\d+)\s*[:：]\s*$");
+        var colonRange = Regex.Match(rest, @"^(\d+)\s*[:：]\s*-\s*(\d+)\s*[:：]?\s*$");
         if (colonRange.Success)
         {
             return ChapterRange(
@@ -587,7 +609,7 @@ public static class BibleCatalog
             return SpecResult.Ok;
         }
 
-        var range = Regex.Match(rest, @"^(\d+)\s*-\s*(\d+)\s*$");
+        var range = Regex.Match(rest, @"^(\d+)\s*-\s*(\d+)\s*[:：]?\s*$");
         if (range.Success)
         {
             return ChapterRange(

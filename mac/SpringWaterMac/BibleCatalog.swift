@@ -204,7 +204,7 @@ enum BibleCatalog {
     private static func normalizePassageText(_ text: String) -> String {
         // Copy/paste and smart punctuation often use en/em dashes instead of "-",
         // and a Korean keyboard can produce full-width digits and commas.
-        String(text.map { character -> Character in
+        let plain = String(text.map { character -> Character in
             guard let scalar = character.unicodeScalars.first,
                   character.unicodeScalars.count == 1,
                   (0xFF10...0xFF19).contains(scalar.value) || scalar.value == 0xFF0C,
@@ -215,6 +215,19 @@ enum BibleCatalog {
             .replacingOccurrences(of: "\u{2014}", with: "-")
             .replacingOccurrences(of: "\u{2212}", with: "-")
             .replacingOccurrences(of: "\u{FF0D}", with: "-")
+        // "5장 18절부터 21절까지" reads as "5:18절-21절". The verse word stays
+        // until the book is known, so "창 5절" is not taken for a chapter.
+        return plain
+            .replacing(#"([0-9])\s*[장편]\s*"#, "$1:")
+            .replacing(#"([0-9:절])\s*(?:부터|에서|[~\x{FF5E}\x{301C}])\s*(?=[0-9])"#, "$1-")
+            .replacing(#"([0-9:절])\s*까지"#, "$1")
+    }
+
+    /// Drops the verse word: "5:18절" is "5:18", and "3절" in a one-chapter book is "1:3".
+    private static func dropVerseWord(_ text: String, book: BibleBook) -> String? {
+        let plain = text.replacing(#"([0-9])\s*절"#, "$1")
+        if plain == text || plain.contains(":") || plain.contains("\u{FF1A}") { return plain }
+        return book.chapters == 1 ? "1:" + plain : nil
     }
 
     private static func stripAliasTrailer(_ text: String) -> String {
@@ -266,7 +279,8 @@ enum BibleCatalog {
         case ok(PassagePart)
     }
 
-    private static func tryParseSpec(_ rest: String, book: BibleBook) -> Spec {
+    private static func tryParseSpec(_ input: String, book: BibleBook) -> Spec {
+        guard let rest = dropVerseWord(input, book: book) else { return .noMatch }
         if let groups = fullMatch(rest, #"^(\d+)\s*[:\x{FF1A}]\s*(\d+)\s*-\s*(\d+)\s*[:\x{FF1A}]\s*(\d+)\s*$"#),
            let fromChapter = Int(groups[0]),
            let fromVerse = Int(groups[1]),
@@ -311,7 +325,7 @@ enum BibleCatalog {
             ))
         }
 
-        if let groups = fullMatch(rest, #"^(\d+)\s*[:\x{FF1A}]\s*-\s*(\d+)\s*[:\x{FF1A}]\s*$"#),
+        if let groups = fullMatch(rest, #"^(\d+)\s*[:\x{FF1A}]\s*-\s*(\d+)\s*[:\x{FF1A}]?\s*$"#),
            let fromChapter = Int(groups[0]),
            let toChapter = Int(groups[1]) {
             return chapterRange(book, fromChapter, toChapter)
@@ -338,7 +352,7 @@ enum BibleCatalog {
             return .ok(make(book, spans, "\(chapter):\(labels.joined(separator: ","))", single: spans.count == 1))
         }
 
-        if let groups = fullMatch(rest, #"^(\d+)\s*-\s*(\d+)\s*$"#),
+        if let groups = fullMatch(rest, #"^(\d+)\s*-\s*(\d+)\s*[:\x{FF1A}]?\s*$"#),
            let fromChapter = Int(groups[0]),
            let toChapter = Int(groups[1]) {
             return chapterRange(book, fromChapter, toChapter)
@@ -466,5 +480,11 @@ enum BibleCatalog {
         }
         list.sort { $0.text.count > $1.text.count }
         return list
+    }
+}
+
+private extension String {
+    func replacing(_ pattern: String, _ template: String) -> String {
+        replacingOccurrences(of: pattern, with: template, options: .regularExpression)
     }
 }

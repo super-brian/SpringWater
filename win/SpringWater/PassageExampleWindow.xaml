@@ -19,6 +19,7 @@
         <TextBlock Text="[창 12:1,3,5,9] (절을 각각, 최대 5절)" Margin="0,1" />
         <TextBlock Text="[창 12] 또는 [창 12:] (창세기 12장 전체)" Margin="0,1" />
         <TextBlock Text="[창 5-7] 또는 [창 5:-7:] (창세기 5장부터 7장까지)" Margin="0,1" />
+        <TextBlock Text="[로마서 5장 18절] ('장'과 '절'을 써도 됩니다)" Margin="0,1" />
         <TextBlock Text="※ Esc 나 Enter 키를 치면 닫힙니다." Margin="0,10,0,0" />
     </StackPanel>
 </Window>

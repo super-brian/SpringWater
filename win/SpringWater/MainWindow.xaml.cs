@@ -1550,7 +1550,7 @@ public partial class MainWindow : Window, IBibleHost
 
     private void SetModeTitle()
     {
-        var mode = _passageOpen ? "장절로성구찾기" : _searchOpen ? "단어로성구찾기" : "성경보기";
+        var mode = _passageOpen ? "장절로구절찾기" : _searchOpen ? "단어로구절찾기" : "성경보기";
         Title = AppTitle + " - " + mode;
     }
 

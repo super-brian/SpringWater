@@ -139,9 +139,9 @@ final class AppModel: ObservableObject {
         case .reader:
             modeName = "성경보기"
         case .search:
-            modeName = "단어로성구찾기"
+            modeName = "단어로구절찾기"
         case .passage:
-            modeName = "장절로성구찾기"
+            modeName = "장절로구절찾기"
         }
         return "샘물 \(version) - \(modeName)"
     }

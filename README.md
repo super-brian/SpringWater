@@ -26,19 +26,19 @@ Windows에서는 이 창이 앞에 있으면 제목 표시줄이 흰색이고, �
 
 ![성경보기. 마태복음 1장을 네 번역으로 연 화면](docs/reader.png)
 
-### 단어로성구찾기
+### 단어로구절찾기
 
-`단어로성구찾기`(Ctrl+F)는 낱말을 최대 3개까지 찾습니다. AND는 낱말이 모두 있는 절만 찾고, OR는 하나라도 있는 절을 찾습니다. 책 목록이나 구약, 신약, 전체로 범위를 정합니다. 화면을 열면 첫 낱말 칸이 선택되어 바로 입력할 수 있습니다.
+`단어로구절찾기`(Ctrl+F)는 낱말을 최대 3개까지 찾습니다. AND는 낱말이 모두 있는 절만 찾고, OR는 하나라도 있는 절을 찾습니다. 책 목록이나 구약, 신약, 전체로 범위를 정합니다. 화면을 열면 첫 낱말 칸이 선택되어 바로 입력할 수 있습니다.
 
 찾을 번역을 체크합니다. A는 모두, K는 한글, E는 영어, U는 선택을 해제합니다. `찾기 기록`에는 최근에 찾은 낱말과 번역이 20개까지 남고, 고르면 다시 찾습니다. 찾은 낱말은 색으로 표시됩니다. 결과를 두 번 클릭하면 그 절이 성경보기에서 열립니다. 찾기는 3,000절에서 멈춥니다. Ctrl+C는 선택한 결과를 복사합니다.
 
-![단어로성구찾기. 나라, 의, 마를 찾은 화면](docs/word-search.png)
+![단어로구절찾기. 나라, 의, 마를 찾은 화면](docs/word-search.png)
 
-### 장절로성구찾기
+### 장절로구절찾기
 
-`장절로성구찾기`(Ctrl+G)는 한 본문을 체크한 번역마다 이어서 보여 줍니다. 한 절도 이 화면에서 번역마다 보여 줍니다. 화면을 열면 입력 칸의 내용이 모두 선택되어 바로 새로 입력할 수 있습니다. 성경절을 입력하고 Enter 또는 이동을 누릅니다. 절을 두 번 클릭하면 성경보기에서 그 절이 열립니다. `입력예`에 입력할 수 있는 형식이 있습니다. `찾기 기록`에는 최근에 찾은 성경절과 번역이 20개까지 남습니다. 한 번에 1,200절까지만 보여 줍니다.
+`장절로구절찾기`(Ctrl+G)는 한 본문을 체크한 번역마다 이어서 보여 줍니다. 한 절도 이 화면에서 번역마다 보여 줍니다. 화면을 열면 입력 칸의 내용이 모두 선택되어 바로 새로 입력할 수 있습니다. 성경절을 입력하고 Enter 또는 이동을 누릅니다. 절을 두 번 클릭하면 성경보기에서 그 절이 열립니다. `입력예`에 입력할 수 있는 형식이 있습니다. `찾기 기록`에는 최근에 찾은 성경절과 번역이 20개까지 남습니다. 한 번에 1,200절까지만 보여 줍니다.
 
-![장절로성구찾기. 마태복음 5장 3-8절](docs/passage.png)
+![장절로구절찾기. 마태복음 5장 3-8절](docs/passage.png)
 
 대괄호는 있어도 되고 없어도 됩니다.
 
@@ -48,6 +48,7 @@ Windows에서는 이 창이 앞에 있으면 제목 표시줄이 흰색이고, �
 - `창 12:1,3,5,9` 절을 각각, 최대 5절
 - `창 12` 또는 `창 12:` 한 장 전체
 - `창 5-7` 또는 `창 5:-7:` 여러 장
+- `로마서 5장 18절`, `로마서 5장 18절부터 21절까지`처럼 장과 절을 써도 됩니다.
 - `요3:16, 12:28, 눅 17:21` 쉼표로 이어서 최대 10개. 책 이름을 빼면 앞의 책을 씁니다.
 
 한글 약자(`요3:16`), 한글 책 이름, 영어 책 이름(`John 3:16`)을 모두 쓸 수 있습니다.
@@ -111,7 +112,7 @@ View menu: pane count (1-4), link panes, vertical layout, translation name, book
 
 ### Word search
 
-`단어로성구찾기` (Ctrl+F) searches up to three words. AND requires every word. OR matches any of them. Limit the range with the book lists, or with 구약, 신약, and 전체. Opening the screen selects the first word box, so you can type right away.
+`단어로구절찾기` (Ctrl+F) searches up to three words. AND requires every word. OR matches any of them. Limit the range with the book lists, or with 구약, 신약, and 전체. Opening the screen selects the first word box, so you can type right away.
 
 Check the translations to search. A selects all, K Korean, E English, and U clears them. `찾기 기록` keeps the last 20 searches, with their words and translations. Choose one to run it again. Matching words are highlighted. Double-click a hit to open that verse in the reader. The search stops after 3,000 verses. Ctrl+C copies the selected hits.
 
@@ -119,7 +120,7 @@ Check the translations to search. A selects all, K Korean, E English, and U clea
 
 ### Passage lookup
 
-`장절로성구찾기` (Ctrl+G) shows one passage in the checked translations, stacked. A single verse stays on this screen and is shown in each checked translation. Opening the screen selects everything in the reference box, so you can type a new one right away. Press Enter or 이동 to look it up. Double-click a verse to open it in the reader. `입력예` lists the accepted forms. `찾기 기록` keeps the last 20 references and their translations. One lookup shows up to 1,200 verses.
+`장절로구절찾기` (Ctrl+G) shows one passage in the checked translations, stacked. A single verse stays on this screen and is shown in each checked translation. Opening the screen selects everything in the reference box, so you can type a new one right away. Press Enter or 이동 to look it up. Double-click a verse to open it in the reader. `입력예` lists the accepted forms. `찾기 기록` keeps the last 20 references and their translations. One lookup shows up to 1,200 verses.
 
 ![Passage lookup for Matthew 5:3-8](docs/passage.png)
 
@@ -131,6 +132,7 @@ Accepted references, with or without brackets:
 - `창 12:1,3,5,9` up to five separate verses
 - `창 12` or `창 12:` a whole chapter
 - `창 5-7` or `창 5:-7:` a chapter range
+- `로마서 5장 18절` or `로마서 5장 18절부터 21절까지` with the Korean words for chapter and verse
 - `요3:16, 12:28, 눅 17:21` up to ten references separated by commas. One without a book name uses the book before it.
 
 Korean abbreviations (`요3:16`), full Korean book names, and English names (`John 3:16`) all work.

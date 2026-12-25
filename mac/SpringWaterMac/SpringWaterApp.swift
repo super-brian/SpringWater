@@ -92,7 +92,7 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
             firstResponderItem("붙여넣기", #selector(NSText.paste(_:)), key: "v"),
             firstResponderItem("모두 선택", #selector(NSText.selectAll(_:)), key: "a"),
             .separator(),
-            item("장절로성구찾기", #selector(focusPassage), key: "g"),
+            item("장절로구절찾기", #selector(focusPassage), key: "g"),
         ]))
 
         let view = NSMenu(title: "보기")
@@ -120,7 +120,7 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.addItem(submenuItem("보기", view))
 
         let find = NSMenu(title: "찾기")
-        find.addItem(item("단어로성구찾기", #selector(showSearch), key: "f"))
+        find.addItem(item("단어로구절찾기", #selector(showSearch), key: "f"))
         searchVersionMenu.delegate = self
         passageVersionMenu.delegate = self
         historyMenu.delegate = self
