@@ -51,6 +51,9 @@ public partial class VersePane : UserControl
 
     public int Verse { get; private set; } = 1;
 
+    /// <summary>True when the last verse change came from a click, which centers the verse in the other panes.</summary>
+    public bool SelectedByClick { get; private set; }
+
     public string? SelectedTranslationId =>
         TranslationCombo.SelectedItem is TranslationInfo info ? info.Id : null;
 
@@ -215,6 +218,14 @@ public partial class VersePane : UserControl
         }
 
         var modifiers = Keyboard.Modifiers;
+        var plain = (modifiers & (ModifierKeys.Shift | ModifierKeys.Control)) == 0;
+        if (plain && e.ClickCount > 1)
+        {
+            // The first click centered its verse, so another verse may be under the pointer now.
+            e.Handled = true;
+            return;
+        }
+
         if ((modifiers & ModifierKeys.Shift) != 0)
         {
             AddRange(_anchorIndex, index);
@@ -234,6 +245,13 @@ public partial class VersePane : UserControl
         Verse = row.Entry.Verse;
         SetCurrentRow(row);
         FocusRow(row);
+        // While adding verses, the list stays still so the next one does not move away from the pointer.
+        if (plain)
+        {
+            EnsureRowFullyVisible(row, center: true);
+        }
+
+        SelectedByClick = true;
         VerseSelected?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
     }
@@ -314,6 +332,7 @@ public partial class VersePane : UserControl
         }
 
         FocusRow(row);
+        SelectedByClick = false;
         VerseSelected?.Invoke(this, EventArgs.Empty);
         return true;
     }
@@ -546,19 +565,19 @@ public partial class VersePane : UserControl
         }
     }
 
-    private void EnsureRowFullyVisible(VerseRow row)
+    private void EnsureRowFullyVisible(VerseRow row, bool center = false)
     {
-        RevealRow(row);
+        RevealRow(row, center);
         Dispatcher.BeginInvoke(() =>
         {
             if (ReferenceEquals(_currentRow, row))
             {
-                RevealRow(row);
+                RevealRow(row, center);
             }
         }, DispatcherPriority.Loaded);
     }
 
-    private void RevealRow(VerseRow row)
+    private void RevealRow(VerseRow row, bool center)
     {
         var item = VerseList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
         if (item is null)
@@ -583,9 +602,13 @@ public partial class VersePane : UserControl
         }
 
         double delta;
-        if (height >= bottom - top || y < top)
+        if (height >= bottom - top || (y < top && !center))
         {
             delta = y - top;
+        }
+        else if (center)
+        {
+            delta = y + height / 2 - (top + bottom) / 2;
         }
         else if (y + height > bottom)
         {
@@ -763,7 +786,7 @@ public partial class VersePane : UserControl
         MarkGrouped();
     }
 
-    public void MatchCurrentVerse(int verse)
+    public void MatchCurrentVerse(int verse, bool center)
     {
         VerseRow? row = null;
         for (var i = 0; i < _rows.Count; i++)
@@ -783,7 +806,7 @@ public partial class VersePane : UserControl
         ClearSelection();
         Verse = verse;
         SetCurrentRow(row);
-        EnsureRowFullyVisible(row);
+        EnsureRowFullyVisible(row, center);
     }
 
     private void SetCurrentRow(VerseRow? row)

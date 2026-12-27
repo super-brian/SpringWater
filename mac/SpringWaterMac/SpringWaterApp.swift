@@ -129,8 +129,8 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
         searchVersionMenu.delegate = self
         passageVersionMenu.delegate = self
         historyMenu.delegate = self
-        find.addItem(submenuItem("찾기 기록", searchVersionMenu))
-        find.addItem(submenuItem("장절 찾기 기록", passageVersionMenu))
+        find.addItem(submenuItem("단어로구절찾기 히스토리", searchVersionMenu))
+        find.addItem(submenuItem("장절로구절찾기 히스토리", passageVersionMenu))
         find.addItem(item("이전 장", #selector(previousChapter)))
         find.addItem(item("다음 장", #selector(nextChapter)))
         find.addItem(item("이전 책", #selector(previousBook)))

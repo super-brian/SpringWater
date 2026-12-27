@@ -11,7 +11,11 @@ public partial class SearchView : UserControl
 
     private readonly List<SearchHitRow> _hits = [];
     private BibleCache? _cache;
+    // In list order, over both language rows.
+    private readonly List<CheckBox> _versionBoxes = [];
     private bool _ready;
+    private bool _fillingFinds;
+    private bool _searched;
     private bool _adjustingScope;
     private int _anchorIndex;
 
@@ -44,13 +48,15 @@ public partial class SearchView : UserControl
 
         foreach (var info in translations)
         {
-            VersionPanel.Children.Add(new CheckBox
+            var box = new CheckBox
             {
                 Content = info.ShortName,
                 Tag = info,
-                Margin = new Thickness(0, 0, 10, 2),
+                Margin = new Thickness(0, 0, 4, 2),
                 VerticalAlignment = VerticalAlignment.Center,
-            });
+            };
+            _versionBoxes.Add(box);
+            (IsEnglish(info) ? EnglishPanel : KoreanPanel).Children.Add(box);
         }
 
         _ready = true;
@@ -59,7 +65,7 @@ public partial class SearchView : UserControl
     public void SetCheckedIds(IReadOnlyList<string> ids)
     {
         var wanted = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
-        foreach (var child in VersionPanel.Children)
+        foreach (var child in _versionBoxes)
         {
             if (child is CheckBox { Tag: TranslationInfo info } box)
             {
@@ -72,7 +78,7 @@ public partial class SearchView : UserControl
     {
         var wanted = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
         var names = new List<string>();
-        foreach (var child in VersionPanel.Children)
+        foreach (var child in _versionBoxes)
         {
             if (child is CheckBox { Tag: TranslationInfo info } && wanted.Contains(info.Id))
             {
@@ -83,9 +89,40 @@ public partial class SearchView : UserControl
         return string.Join(", ", names);
     }
 
-    public void RebuildVersionMenu(IReadOnlyList<SearchFindEntry> finds)
+    /// <summary>Fills the list of recent finds. The result on screen is always the newest one.</summary>
+    public void RebuildFindList(IReadOnlyList<SearchFindEntry> finds)
     {
-        FillFindHistoryMenu(VersionMenu.Items, finds);
+        var choices = finds
+            .Select(entry => new FindChoice { Entry = entry, Label = DescribeFind(entry) })
+            .Where(choice => choice.Label.Length > 0)
+            .ToList();
+        _fillingFinds = true;
+        FindCombo.ItemsSource = choices;
+        FindCombo.SelectedIndex = _searched && choices.Count > 0 ? 0 : -1;
+        FindCombo.IsEnabled = choices.Count > 0;
+        _fillingFinds = false;
+    }
+
+    private void FindCombo_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_fillingFinds && FindCombo.SelectedItem is FindChoice choice)
+        {
+            FindHistoryRequested?.Invoke(this, choice.Entry);
+        }
+    }
+
+    private void ReaderVersions_OnClick(object sender, RoutedEventArgs e)
+    {
+        ReaderVersionsRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class FindChoice
+    {
+        public required SearchFindEntry Entry { get; init; }
+
+        public required string Label { get; init; }
+
+        public override string ToString() => Label;
     }
 
     public void FillFindHistoryMenu(ItemCollection items, IReadOnlyList<SearchFindEntry> finds)
@@ -100,7 +137,7 @@ public partial class SearchView : UserControl
         }
 
         items.Add(new Separator());
-        foreach (var find in finds.Take(20))
+        foreach (var find in finds.Take(100))
         {
             var label = DescribeFind(find);
             if (label.Length == 0)
@@ -355,6 +392,7 @@ public partial class SearchView : UserControl
         StatusChanged?.Invoke(this, remaining <= 0
             ? $"Showing the first {HitLimit} verses."
             : $"{found} verses.");
+        _searched = true;
         FindRecorded?.Invoke(this, new SearchFindEntry
         {
             Words = terms.ToList(),
@@ -472,7 +510,7 @@ public partial class SearchView : UserControl
     private List<TranslationInfo> SelectedTranslations()
     {
         var list = new List<TranslationInfo>();
-        foreach (var child in VersionPanel.Children)
+        foreach (var child in _versionBoxes)
         {
             if (child is CheckBox { IsChecked: true, Tag: TranslationInfo info })
             {
@@ -485,7 +523,7 @@ public partial class SearchView : UserControl
 
     private void SetVersions(Func<TranslationInfo, bool> include)
     {
-        foreach (var child in VersionPanel.Children)
+        foreach (var child in _versionBoxes)
         {
             if (child is CheckBox { Tag: TranslationInfo info } box)
             {

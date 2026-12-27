@@ -8,10 +8,19 @@ struct SearchPaneView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            versionRow
+            wordRow
             ScrollView(.horizontal, showsIndicators: false) {
-                queryRow
+                optionRow
             }
+            VersionChecks(
+                translations: model.translations,
+                checked: $search.checked,
+                useReader: { model.useReaderVersionsForSearch() },
+                choose: { model.setSearchVersions($0) }
+            )
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            Divider()
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -28,7 +37,7 @@ struct SearchPaneView: View {
                 }
             }
         }
-        .padding(.top, 4)
+        .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
         // Switching modes creates this view after searchFocus has changed, so onChange
@@ -46,71 +55,34 @@ struct SearchPaneView: View {
         }
     }
 
-    private var versionRow: some View {
-        HStack(alignment: .top, spacing: 6) {
-            WrapLayout(spacing: 8) {
-                ForEach(model.translations) { info in
-                    Toggle(info.shortName, isOn: Binding(
-                        get: { search.isChecked(info.id) },
-                        set: { on in
-                            var next = search.checked
-                            if on {
-                                next.insert(info.id.lowercased())
-                            } else {
-                                next.remove(info.id.lowercased())
-                            }
-                            search.checked = next
-                        }
-                    ))
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                }
+    private var wordRow: some View {
+        HStack(spacing: 8) {
+            Group {
+                TextField("낱말", text: $search.word1)
+                    .focused($wordFocused)
+                TextField("", text: $search.word2)
+                TextField("", text: $search.word3)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 8)
-            versionMenu
-            versionButton("A", "모든 번역") { model.setSearchVersions("all") }
-            versionButton("K", "한글 성경") { model.setSearchVersions("korean") }
-            versionButton("E", "영문 성경") { model.setSearchVersions("english") }
-            versionButton("U", "선택 해제") { model.setSearchVersions("none") }
+            .font(Theme.font(model.settings.FontName, size: model.settings.FontSize))
+            .onSubmit { model.runSearch() }
+            Button("찾기") { model.runSearch() }
+                .frame(minWidth: 64)
+            findPicker
         }
         .padding(.horizontal, 8)
     }
 
-    private var versionMenu: some View {
-        Menu {
-            Button("성경보기 버전들만") { model.useReaderVersionsForSearch() }
-            let finds = model.settings.SearchFindHistory.filter { !model.describeFindHistory($0).isEmpty }
-            if !finds.isEmpty {
-                Divider()
-                ForEach(Array(finds.enumerated()), id: \.offset) { _, entry in
-                    Button(model.describeFindHistory(entry)) { model.applyFindHistory(entry) }
-                }
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text("찾기 기록")
-                Image(systemName: "chevron.down").font(.system(size: 9))
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
+    private var findPicker: some View {
+        let finds = model.settings.SearchFindHistory.filter { !model.describeFindHistory($0).isEmpty }
+        return FindPicker(
+            labels: finds.map { model.describeFindHistory($0) },
+            // Goes up with each finished search.
+            hasResult: search.scrollToken > 0
+        ) { model.applyFindHistory(finds[$0]) }
     }
 
-    private var queryRow: some View {
+    private var optionRow: some View {
         HStack(spacing: 6) {
-            TextField("", text: $search.word1)
-                .frame(width: 140)
-                .focused($wordFocused)
-                .onSubmit { model.runSearch() }
-            TextField("", text: $search.word2)
-                .frame(width: 120)
-                .onSubmit { model.runSearch() }
-            TextField("", text: $search.word3)
-                .frame(width: 120)
-                .onSubmit { model.runSearch() }
             bookPicker($search.fromBook)
             Text("-")
             bookPicker($search.toBook)
@@ -129,9 +101,6 @@ struct SearchPaneView: View {
             Toggle("줄", isOn: $search.blankLine)
                 .toggleStyle(.checkbox)
                 .help("절 사이 빈 줄")
-            Spacer(minLength: 4)
-            Button("찾기") { model.runSearch() }
-                .frame(minWidth: 64)
         }
         .controlSize(.small)
         .font(Theme.font(model.settings.FontName, size: max(12.0, model.settings.FontSize - 1)))
@@ -172,13 +141,6 @@ struct SearchPaneView: View {
             }
         }
         .buttonStyle(.plain)
-    }
-
-    private func versionButton(_ title: String, _ help: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .frame(width: 28)
-            .help(help)
-            .controlSize(.small)
     }
 
     private func hitRow(_ hit: SearchHit) -> some View {

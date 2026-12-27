@@ -65,8 +65,8 @@
             <MenuItem Header="찾기(_S)">
                 <MenuItem Header="장/절 이동..." InputGestureText="Ctrl+F" Click="GoTo_OnClick" />
                 <MenuItem Header="단어로구절찾기" Click="Search_OnClick" />
-                <MenuItem x:Name="SearchVersionMenu" Header="찾기 기록" />
-                <MenuItem x:Name="PassageVersionMenu" Header="장절 찾기 기록" />
+                <MenuItem x:Name="SearchVersionMenu" Header="단어로구절찾기 히스토리" />
+                <MenuItem x:Name="PassageVersionMenu" Header="장절로구절찾기 히스토리" />
                 <MenuItem Header="이전 장" Click="PrevChapter_OnClick" />
                 <MenuItem Header="다음 장" Click="NextChapter_OnClick" />
                 <MenuItem Header="이전 책" Click="PrevBook_OnClick" />

@@ -458,6 +458,12 @@ final class AppModel: ObservableObject {
         }
         pane.verse = pane.rows[index].entry.verse
         pane.currentIndex = index
+        // Center a plain click like the other columns. While adding verses, the list
+        // stays still so the next one does not move away from the pointer.
+        if !shift && !command {
+            pane.scrollAnchor = .center
+            pane.scrollRequest += 1
+        }
         verseChosen(pane)
     }
 
@@ -1226,8 +1232,8 @@ final class AppModel: ObservableObject {
                 SearchFindEntry(Words: words, Versions: versions, Started: Date()),
                 at: 0
             )
-            if settings.SearchFindHistory.count > 20 {
-                settings.SearchFindHistory = Array(settings.SearchFindHistory.prefix(20))
+            if settings.SearchFindHistory.count > 100 {
+                settings.SearchFindHistory = Array(settings.SearchFindHistory.prefix(100))
             }
         }
     }
@@ -1253,8 +1259,8 @@ final class AppModel: ObservableObject {
                 PassageFindEntry(Reference: trimmed, Versions: versions, Started: Date()),
                 at: 0
             )
-            if settings.PassageFindHistory.count > 20 {
-                settings.PassageFindHistory = Array(settings.PassageFindHistory.prefix(20))
+            if settings.PassageFindHistory.count > 100 {
+                settings.PassageFindHistory = Array(settings.PassageFindHistory.prefix(100))
             }
         }
     }
@@ -1316,6 +1322,7 @@ final class AppModel: ObservableObject {
         let columns = SettingsStore.entryColumns(settings.History[0])
         if columns.count != panes.count { return false }
         applyColumns(columns)
+        syncHistorySelection()
         return true
     }
 

@@ -486,7 +486,7 @@ public partial class MainWindow : Window, IBibleHost
             {
                 if (!ReferenceEquals(other, pane) && other.Book == verse.Book && other.Chapter == verse.Chapter)
                 {
-                    other.MatchCurrentVerse(verse.Verse);
+                    other.MatchCurrentVerse(verse.Verse, center: pane.SelectedByClick);
                 }
             }
         }
@@ -1304,9 +1304,9 @@ public partial class MainWindow : Window, IBibleHost
             Versions = versions,
             Started = entry.Started ?? DateTime.Now,
         });
-        if (_settings.SearchFindHistory.Count > 20)
+        if (_settings.SearchFindHistory.Count > 100)
         {
-            _settings.SearchFindHistory.RemoveRange(20, _settings.SearchFindHistory.Count - 20);
+            _settings.SearchFindHistory.RemoveRange(100, _settings.SearchFindHistory.Count - 100);
         }
 
         SaveSettings();
@@ -1331,7 +1331,7 @@ public partial class MainWindow : Window, IBibleHost
     private void RebuildSearchFindMenu()
     {
         var finds = _settings.SearchFindHistory ?? [];
-        SearchPanel.RebuildVersionMenu(finds);
+        SearchPanel.RebuildFindList(finds);
         SearchPanel.FillFindHistoryMenu(SearchVersionMenu.Items, finds);
     }
 
@@ -1395,9 +1395,9 @@ public partial class MainWindow : Window, IBibleHost
             Versions = versions,
             Started = DateTime.Now,
         });
-        if (_settings.PassageFindHistory.Count > 20)
+        if (_settings.PassageFindHistory.Count > 100)
         {
-            _settings.PassageFindHistory.RemoveRange(20, _settings.PassageFindHistory.Count - 20);
+            _settings.PassageFindHistory.RemoveRange(100, _settings.PassageFindHistory.Count - 100);
         }
 
         SaveSettings();
@@ -1422,7 +1422,7 @@ public partial class MainWindow : Window, IBibleHost
     private void RebuildPassageFindMenu()
     {
         var finds = _settings.PassageFindHistory ?? [];
-        PassagePanel.RebuildVersionMenu(finds);
+        PassagePanel.RebuildFindList(finds);
         PassagePanel.FillFindHistoryMenu(PassageVersionMenu.Items, finds);
     }
 

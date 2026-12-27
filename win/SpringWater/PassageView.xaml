@@ -10,43 +10,15 @@
              TextOptions.TextRenderingMode="ClearType">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="6,4,6,2">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="성경보기 버전들만 선택" Margin="2,0" Padding="8,2" ToolTip="성경보기에 열린 번역만 선택" Click="ReaderVersions_OnClick" />
-                    <Button Content="A" Width="28" Margin="2,0" ToolTip="모든 번역" Click="AllVersions_OnClick" />
-                    <Button Content="K" Width="28" Margin="2,0" ToolTip="한글 성경" Click="KoreanVersions_OnClick" />
-                    <Button Content="E" Width="28" Margin="2,0" ToolTip="영문 성경" Click="EnglishVersions_OnClick" />
-                    <Button Content="U" Width="28" Margin="2,0" ToolTip="선택 해제" Click="ClearVersions_OnClick" />
-                </StackPanel>
-                <Menu DockPanel.Dock="Right"
-                      Background="White"
-                      BorderBrush="#FFAAAAAA"
-                      BorderThickness="1"
-                      VerticalAlignment="Center"
-                      Margin="4,0">
-                    <MenuItem x:Name="VersionMenu" Padding="8,3">
-                        <MenuItem.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="찾기 기록" VerticalAlignment="Center" />
-                                <TextBlock Text="&#xE70D;"
-                                           FontFamily="Segoe MDL2 Assets"
-                                           FontSize="10"
-                                           Margin="8,1,0,0"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </MenuItem.Header>
-                    </MenuItem>
-                </Menu>
+            <DockPanel Margin="0,0,0,4">
+                <ComboBox x:Name="FindCombo" DockPanel.Dock="Right" Width="340" ToolTip="히스토리" SelectionChanged="FindCombo_OnSelectionChanged" />
+                <TextBlock DockPanel.Dock="Right" Text="히스토리" Margin="12,0,4,0" VerticalAlignment="Center" />
                 <Button DockPanel.Dock="Right"
-                        Content="입력예"
-                        Margin="4,0"
+                        Margin="6,0,0,0"
                         Padding="8,2"
-                        VerticalAlignment="Center"
+                        Content="입력예"
                         ToolTip="성경절 입력 예"
                         Click="Example_OnClick" />
-                <WrapPanel x:Name="VersionPanel" />
-            </DockPanel>
-            <DockPanel Margin="0,4,0,2">
                 <Button DockPanel.Dock="Right"
                         MinWidth="64"
                         Margin="8,0,0,0"
@@ -58,6 +30,28 @@
                          ToolTip="예: 요3:16, Matt. 11:12, 12:28, Luke 17:21"
                          KeyDown="Reference_OnKeyDown" />
             </DockPanel>
+            <DockPanel Margin="0,2">
+                <StackPanel DockPanel.Dock="Left" Margin="0,0,16,0" VerticalAlignment="Top">
+                    <Button Content="성경보기 버전들만 선택" Padding="8,1" ToolTip="성경보기에 열린 번역만 선택" Click="ReaderVersions_OnClick" />
+                    <UniformGrid Rows="1" Margin="-2,4,-2,0">
+                        <Button Content="A" Margin="2,0" ToolTip="모든 번역" Click="AllVersions_OnClick" />
+                        <Button Content="K" Margin="2,0" ToolTip="한글 성경" Click="KoreanVersions_OnClick" />
+                        <Button Content="E" Margin="2,0" ToolTip="영문 성경" Click="EnglishVersions_OnClick" />
+                        <Button Content="U" Margin="2,0" ToolTip="선택 해제" Click="ClearVersions_OnClick" />
+                    </UniformGrid>
+                </StackPanel>
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock Text="한글" Width="36" Foreground="#FF666666" FontWeight="SemiBold" />
+                        <WrapPanel x:Name="KoreanPanel" ItemWidth="76" />
+                    </DockPanel>
+                    <DockPanel Margin="0,4,0,0">
+                        <TextBlock Text="영어" Width="36" Foreground="#FF666666" FontWeight="SemiBold" />
+                        <WrapPanel x:Name="EnglishPanel" ItemWidth="76" />
+                    </DockPanel>
+                </StackPanel>
+            </DockPanel>
+            <Separator Margin="0,2,0,0" />
         </StackPanel>
     <RichTextBox x:Name="Body"
                  Background="#FFF7F6E4"

@@ -221,6 +221,11 @@ private struct VerseLine: View {
             .onTapGesture {
                 let flags = NSEvent.modifierFlags
                 let command = flags.contains(.command) || flags.contains(.control)
+                // The first click centered its verse, so another verse may be under the pointer now.
+                if !command, !flags.contains(.shift),
+                   let event = NSApp.currentEvent,
+                   event.type == .leftMouseDown || event.type == .leftMouseUp,
+                   event.clickCount > 1 { return }
                 model.clickVerse(pane: pane, index: row.id, shift: flags.contains(.shift), command: command)
             }
             .onChange(of: pane.pulse) { _, _ in

@@ -172,40 +172,6 @@ struct PassagePaneView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 6) {
-                WrapLayout(spacing: 8) {
-                    ForEach(model.translations) { info in
-                        Toggle(info.shortName, isOn: Binding(
-                            get: { passage.isChecked(info.id) },
-                            set: { on in
-                                var next = passage.checked
-                                if on {
-                                    next.insert(info.id.lowercased())
-                                } else {
-                                    next.remove(info.id.lowercased())
-                                }
-                                passage.checked = next
-                            }
-                        ))
-                        .toggleStyle(.checkbox)
-                        .controlSize(.small)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Spacer(minLength: 8)
-                Button("입력예") { model.showExamples = true }
-                    .help("성경절 입력 예")
-                versionMenu
-                Button("성경보기 버전들만 선택") { model.useReaderVersionsForPassage() }
-                    .help("성경보기에 열린 번역만 선택")
-                    .controlSize(.small)
-                    .fixedSize()
-                versionButton("A", "모든 번역") { model.setPassageVersions("all") }
-                versionButton("K", "한글 성경") { model.setPassageVersions("korean") }
-                versionButton("E", "영문 성경") { model.setPassageVersions("english") }
-                versionButton("U", "선택 해제") { model.setPassageVersions("none") }
-            }
-            .padding(.horizontal, 8)
             HStack(spacing: 8) {
                 TextField("예: 요3:16, Matt. 11:12, 12:28, Luke 17:21", text: $passage.reference)
                     .font(Theme.font(model.settings.FontName, size: model.settings.FontSize))
@@ -213,14 +179,26 @@ struct PassagePaneView: View {
                     .onSubmit { model.runPassage() }
                 Button("이동") { model.runPassage() }
                     .frame(minWidth: 64)
+                Button("입력예") { model.showExamples = true }
+                    .help("성경절 입력 예")
+                findPicker
             }
             .padding(.horizontal, 8)
+            VersionChecks(
+                translations: model.translations,
+                checked: $passage.checked,
+                useReader: { model.useReaderVersionsForPassage() },
+                choose: { model.setPassageVersions($0) }
+            )
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            Divider()
             PassageTextView(text: passage.body, token: passage.bodyToken) { link in
                 model.openVerseLink(link)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, 4)
+        .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
         // Switching modes creates this view after passageFocus has changed, so onChange
@@ -238,30 +216,12 @@ struct PassagePaneView: View {
         }
     }
 
-    private var versionMenu: some View {
+    private var findPicker: some View {
         let finds = model.settings.PassageFindHistory.filter { !model.describePassageFindHistory($0).isEmpty }
-        return Menu {
-            ForEach(Array(finds.enumerated()), id: \.offset) { _, entry in
-                Button(model.describePassageFindHistory(entry)) { model.applyPassageFindHistory(entry) }
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text("찾기 기록")
-                Image(systemName: "chevron.down").font(.system(size: 9))
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .disabled(finds.isEmpty)
-    }
-
-    private func versionButton(_ title: String, _ help: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .frame(width: 28)
-            .help(help)
-            .controlSize(.small)
+        return FindPicker(
+            labels: finds.map { model.describePassageFindHistory($0) },
+            hasResult: passage.shown != nil
+        ) { model.applyPassageFindHistory(finds[$0]) }
     }
 }
 
