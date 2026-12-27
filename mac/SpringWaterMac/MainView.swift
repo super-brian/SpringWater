@@ -66,7 +66,9 @@ private struct CommandBar: View {
                 if model.mode == .reader {
                     barDivider
                     iconButton("backward.end.fill", "이전 책") { model.moveBook(-1) }
-                    iconButton("chevron.left", "이전 장") { model.moveChapter(-1) }
+                    iconButton("arrowtriangle.backward.fill", "이전 장") { model.moveChapter(-1) }
+                    iconButton("arrowtriangle.forward.fill", "다음 장") { model.moveChapter(1) }
+                    iconButton("forward.end.fill", "다음 책") { model.moveBook(1) }
                     Text("구약")
                     bookBox(active: model.oldBook > 0) {
                         Picker("구약", selection: $model.oldBook) {
@@ -103,8 +105,6 @@ private struct CommandBar: View {
                     .pickerStyle(.menu)
                     .frame(width: 64)
                     .onChange(of: model.chapter) { _, new in model.userPickedChapter(new) }
-                    iconButton("chevron.right", "다음 장") { model.moveChapter(1) }
-                    iconButton("forward.end.fill", "다음 책") { model.moveBook(1) }
                     Text("히스토리")
                         .padding(.leading, 8)
                     Picker("히스토리", selection: $model.historyIndex) {
@@ -136,7 +136,7 @@ private struct CommandBar: View {
     private func iconButton(_ name: String, _ help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             // Icon size is unchanged; the clickable area is the whole (larger) frame,
-            // not just the icon's drawn pixels, so a click near a thin chevron still counts.
+            // not just the icon's drawn pixels.
             Image(systemName: name)
                 .frame(width: 30, height: 32)
                 .contentShape(Rectangle())
