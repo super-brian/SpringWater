@@ -97,6 +97,10 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let view = NSMenu(title: "보기")
         view.delegate = self
+        view.addItem(item("성경보기", #selector(showReader), key: "1"))
+        view.addItem(item("단어로구절찾기", #selector(showSearch), key: "2"))
+        view.addItem(item("장절로구절찾기", #selector(focusPassage), key: "3"))
+        view.addItem(.separator())
         for count in 1...4 {
             let entry = item("창 \(count)개", #selector(choosePaneCount(_:)))
             entry.tag = count
@@ -120,7 +124,8 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.addItem(submenuItem("보기", view))
 
         let find = NSMenu(title: "찾기")
-        find.addItem(item("단어로구절찾기", #selector(showSearch), key: "f"))
+        find.addItem(item("장/절 이동...", #selector(openGoTo), key: "f"))
+        find.addItem(item("단어로구절찾기", #selector(showSearch)))
         searchVersionMenu.delegate = self
         passageVersionMenu.delegate = self
         historyMenu.delegate = self
@@ -239,6 +244,8 @@ final class SpringWaterMain: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func chooseFont(_ sender: NSMenuItem) { model.setFont(sender.title) }
     @objc private func fontBigger() { model.changeFontSize(1) }
     @objc private func fontSmaller() { model.changeFontSize(-1) }
+    @objc private func openGoTo() { model.openGoTo() }
+    @objc private func showReader() { model.showReader() }
     @objc private func showSearch() { model.showSearch() }
     @objc private func previousChapter() { model.moveChapter(-1) }
     @objc private func nextChapter() { model.moveChapter(1) }

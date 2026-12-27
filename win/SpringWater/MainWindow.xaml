@@ -41,6 +41,10 @@
                 <MenuItem Header="장절로구절찾기" InputGestureText="Ctrl+G" Click="FocusGoto_OnClick" />
             </MenuItem>
             <MenuItem Header="보기(_V)">
+                <MenuItem Header="성경보기" InputGestureText="Ctrl+1" Click="ShowReader_OnClick" />
+                <MenuItem Header="단어로구절찾기" InputGestureText="Ctrl+2" Click="Search_OnClick" />
+                <MenuItem Header="장절로구절찾기" InputGestureText="Ctrl+3" Click="FocusGoto_OnClick" />
+                <Separator />
                 <MenuItem x:Name="Panes1" Header="창 1개" IsCheckable="True" Tag="1" Click="PaneCount_OnClick" />
                 <MenuItem x:Name="Panes2" Header="창 2개" IsCheckable="True" Tag="2" Click="PaneCount_OnClick" />
                 <MenuItem x:Name="Panes3" Header="창 3개" IsCheckable="True" Tag="3" Click="PaneCount_OnClick" />
@@ -59,7 +63,8 @@
                 <MenuItem Header="글꼴 작게" Click="FontSmaller_OnClick" />
             </MenuItem>
             <MenuItem Header="찾기(_S)">
-                <MenuItem Header="단어로구절찾기" InputGestureText="Ctrl+F" Click="Search_OnClick" />
+                <MenuItem Header="장/절 이동..." InputGestureText="Ctrl+F" Click="GoTo_OnClick" />
+                <MenuItem Header="단어로구절찾기" Click="Search_OnClick" />
                 <MenuItem x:Name="SearchVersionMenu" Header="찾기 기록" />
                 <MenuItem x:Name="PassageVersionMenu" Header="장절 찾기 기록" />
                 <MenuItem Header="이전 장" Click="PrevChapter_OnClick" />
@@ -80,9 +85,9 @@
 
         <ToolBarTray x:Name="MainToolBarTray" DockPanel.Dock="Top" SizeChanged="MainToolBarTray_OnSizeChanged">
             <ToolBar x:Name="MainToolBar">
-                <ToggleButton x:Name="ReaderModeButton" Style="{StaticResource ModeButton}" Content="성경보기" ToolTip="성경보기" Click="ShowReader_OnClick" IsChecked="True" />
-                <ToggleButton x:Name="SearchModeButton" Style="{StaticResource ModeButton}" Content="단어로구절찾기" ToolTip="단어로구절찾기" Click="Search_OnClick" />
-                <ToggleButton x:Name="PassageModeButton" Style="{StaticResource ModeButton}" Content="장절로구절찾기" ToolTip="장절로구절찾기" Click="PassageMode_OnClick" />
+                <ToggleButton x:Name="ReaderModeButton" Style="{StaticResource ModeButton}" Content="성경보기" ToolTip="성경보기 (Ctrl+1)" Click="ShowReader_OnClick" IsChecked="True" />
+                <ToggleButton x:Name="SearchModeButton" Style="{StaticResource ModeButton}" Content="단어로구절찾기" ToolTip="단어로구절찾기 (Ctrl+2)" Click="Search_OnClick" />
+                <ToggleButton x:Name="PassageModeButton" Style="{StaticResource ModeButton}" Content="장절로구절찾기" ToolTip="장절로구절찾기 (Ctrl+3)" Click="PassageMode_OnClick" />
                 <Separator />
                 <Button ToolTip="복사" Click="Copy_OnClick" FontFamily="Segoe MDL2 Assets" Content="&#xE8C8;" FontSize="14" Padding="8,2" />
                 <Button ToolTip="글꼴 작게" Click="FontSmaller_OnClick" Content="A-" FontSize="13" Padding="6,2" FontWeight="SemiBold" />

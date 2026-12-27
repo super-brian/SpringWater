@@ -12,7 +12,9 @@
 
 ### 성경보기
 
-`성경보기`는 창을 최대 4개까지 엽니다. 기본은 4개의 세로 창이고, 창이 연동되어 책과 장이 같이 움직입니다. 각 창은 번역을 따로 고릅니다. 처음 네 창의 기본 번역은 개역개정, 우리말성경, NASB, NLT입니다. 마우스로 창을 누르면 그 창이 현재 창이 됩니다. 현재 창의 머리만 현재 절과 같은 노란색입니다. 다른 창의 머리는 그 창의 배경색입니다.
+`성경보기`(Ctrl+1)는 창을 최대 4개까지 엽니다. 기본은 4개의 세로 창이고, 창이 연동되어 책과 장이 같이 움직입니다. 각 창은 번역을 따로 고릅니다. 처음 네 창의 기본 번역은 개역개정, 우리말성경, NASB, NLT입니다. 마우스로 창을 누르면 그 창이 현재 창이 됩니다. 현재 창의 머리만 현재 절과 같은 노란색입니다. 다른 창의 머리는 그 창의 배경색입니다.
+
+성경보기에서 Ctrl+F를 누르면 `장/절 이동` 창이 뜹니다. `마1`이나 `마 1:10`처럼 입력하고 Enter를 누르면 창이 닫히고 그 장이나 절로 갑니다. 다른 화면에서 Ctrl+F는 `단어로구절찾기`를 엽니다.
 
 현재 절은 노란색입니다. 파란 절은 복사할 절이고, 현재 창에만 보입니다. 마우스로 누른 절이나, 방향키로 파란 절에 들어가면 보라색입니다. 클릭은 그 절만 선택합니다. Ctrl+클릭은 더하고, Shift+클릭은 범위를 선택합니다. Ctrl+C는 현재 창에서 선택한 절을 복사합니다. Esc는 선택을 지우고 현재 절은 남깁니다.
 
@@ -28,7 +30,7 @@ Windows에서는 이 창이 앞에 있으면 제목 표시줄이 흰색이고, �
 
 ### 단어로구절찾기
 
-`단어로구절찾기`(Ctrl+F)는 낱말을 최대 3개까지 찾습니다. AND는 낱말이 모두 있는 절만 찾고, OR는 하나라도 있는 절을 찾습니다. 책 목록이나 구약, 신약, 전체로 범위를 정합니다. 화면을 열면 첫 낱말 칸이 선택되어 바로 입력할 수 있습니다.
+`단어로구절찾기`(Ctrl+2)는 낱말을 최대 3개까지 찾습니다. AND는 낱말이 모두 있는 절만 찾고, OR는 하나라도 있는 절을 찾습니다. 책 목록이나 구약, 신약, 전체로 범위를 정합니다. 화면을 열면 첫 낱말 칸이 선택되어 바로 입력할 수 있습니다.
 
 찾을 번역을 체크합니다. A는 모두, K는 한글, E는 영어, U는 선택을 해제합니다. `찾기 기록`에는 최근에 찾은 낱말과 번역이 20개까지 남고, 고르면 다시 찾습니다. 찾은 낱말은 색으로 표시됩니다. 결과를 두 번 클릭하면 그 절이 성경보기에서 열립니다. 찾기는 3,000절에서 멈춥니다. Ctrl+C는 선택한 결과를 복사합니다.
 
@@ -36,7 +38,7 @@ Windows에서는 이 창이 앞에 있으면 제목 표시줄이 흰색이고, �
 
 ### 장절로구절찾기
 
-`장절로구절찾기`(Ctrl+G)는 한 본문을 체크한 번역마다 이어서 보여 줍니다. 한 절도 이 화면에서 번역마다 보여 줍니다. 화면을 열면 입력 칸의 내용이 모두 선택되어 바로 새로 입력할 수 있습니다. 성경절을 입력하고 Enter 또는 이동을 누릅니다. 절을 두 번 클릭하면 성경보기에서 그 절이 열립니다. `입력예`에 입력할 수 있는 형식이 있습니다. `찾기 기록`에는 최근에 찾은 성경절과 번역이 20개까지 남습니다. 한 번에 1,200절까지만 보여 줍니다.
+`장절로구절찾기`(Ctrl+3 또는 Ctrl+G)는 한 본문을 체크한 번역마다 이어서 보여 줍니다. 화면을 열면 마지막으로 찾을 때 쓴 번역이 체크되어 있고, `성경보기 버전들만 선택`을 누르면 성경보기에 열린 번역만 체크합니다. 한 절도 이 화면에서 번역마다 보여 줍니다. 화면을 열면 입력 칸의 내용이 모두 선택되어 바로 새로 입력할 수 있습니다. 성경절을 입력하고 Enter 또는 이동을 누릅니다. 절을 두 번 클릭하면 성경보기에서 그 절이 열립니다. `입력예`에 입력할 수 있는 형식이 있습니다. `찾기 기록`에는 최근에 찾은 성경절과 번역이 20개까지 남습니다. 한 번에 1,200절까지만 보여 줍니다.
 
 ![장절로구절찾기. 마태복음 5장 3-8절](docs/passage.png)
 
@@ -96,7 +98,9 @@ Shortcuts below are for Windows. On a Mac, press ⌘ for Ctrl and ⌥ for Alt. T
 
 ### Bible reader
 
-`성경보기` opens up to four panes. The default is four linked columns, so the book and chapter move together. Each pane has its own translation. The first four defaults are 개역개정, 우리말성경, NASB, and NLT. Click a pane to make it active. Only the active pane's header uses the current-verse yellow. The other headers use that pane's own background.
+`성경보기` (Ctrl+1) opens up to four panes. The default is four linked columns, so the book and chapter move together. Each pane has its own translation. The first four defaults are 개역개정, 우리말성경, NASB, and NLT. Click a pane to make it active. Only the active pane's header uses the current-verse yellow. The other headers use that pane's own background.
+
+Ctrl+F in the reader opens the `장/절 이동` box. Type a reference such as `마1` or `마 1:10` and press Enter: the box closes and the reader goes to that chapter or verse. On the other screens, Ctrl+F opens `단어로구절찾기`.
 
 The current verse is yellow. Blue verses are the ones to copy, and they appear only on the active pane. A verse is purple when it is both current and selected: after a mouse click, or when an arrow key lands on a blue verse. A click selects that verse only. Ctrl+click adds verses and Shift+click selects a range. Ctrl+C copies the selection on the active pane. Esc clears the selection and leaves the current verse.
 
@@ -112,7 +116,7 @@ View menu: pane count (1-4), link panes, vertical layout, translation name, book
 
 ### Word search
 
-`단어로구절찾기` (Ctrl+F) searches up to three words. AND requires every word. OR matches any of them. Limit the range with the book lists, or with 구약, 신약, and 전체. Opening the screen selects the first word box, so you can type right away.
+`단어로구절찾기` (Ctrl+2) searches up to three words. AND requires every word. OR matches any of them. Limit the range with the book lists, or with 구약, 신약, and 전체. Opening the screen selects the first word box, so you can type right away.
 
 Check the translations to search. A selects all, K Korean, E English, and U clears them. `찾기 기록` keeps the last 20 searches, with their words and translations. Choose one to run it again. Matching words are highlighted. Double-click a hit to open that verse in the reader. The search stops after 3,000 verses. Ctrl+C copies the selected hits.
 
@@ -120,7 +124,7 @@ Check the translations to search. A selects all, K Korean, E English, and U clea
 
 ### Passage lookup
 
-`장절로구절찾기` (Ctrl+G) shows one passage in the checked translations, stacked. A single verse stays on this screen and is shown in each checked translation. Opening the screen selects everything in the reference box, so you can type a new one right away. Press Enter or 이동 to look it up. Double-click a verse to open it in the reader. `입력예` lists the accepted forms. `찾기 기록` keeps the last 20 references and their translations. One lookup shows up to 1,200 verses.
+`장절로구절찾기` (Ctrl+3 or Ctrl+G) shows one passage in the checked translations, stacked. It opens with the translations from the last lookup, and `성경보기 버전들만 선택` checks only the ones open in the reader. A single verse stays on this screen and is shown in each checked translation. Opening the screen selects everything in the reference box, so you can type a new one right away. Press Enter or 이동 to look it up. Double-click a verse to open it in the reader. `입력예` lists the accepted forms. `찾기 기록` keeps the last 20 references and their translations. One lookup shows up to 1,200 verses.
 
 ![Passage lookup for Matthew 5:3-8](docs/passage.png)
 

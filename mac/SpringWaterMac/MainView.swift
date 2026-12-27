@@ -47,6 +47,9 @@ struct MainView: View {
         .sheet(isPresented: $model.showExamples) {
             ExampleSheet()
         }
+        .sheet(isPresented: $model.showGoTo) {
+            GoToSheet(model: model)
+        }
     }
 }
 
@@ -186,6 +189,48 @@ private struct ModeButton: View {
         }
         .buttonStyle(.plain)
         .help(title)
+    }
+}
+
+private struct GoToSheet: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+    @State private var reference = ""
+    @State private var message = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("장/절 이동")
+                .fontWeight(.semibold)
+            TextField("예: 마1, 마 1:10", text: $reference)
+                .focused($focused)
+                .onSubmit { submit() }
+                .onChange(of: reference) { _, _ in message = "" }
+            HStack {
+                Text(message)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+                Spacer()
+                Button("취소") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("이동") { submit() }
+            }
+        }
+        .font(Theme.font("Malgun Gothic", size: 14))
+        .padding(18)
+        .frame(width: 380)
+        .onAppear { DispatchQueue.main.async { focused = true } }
+    }
+
+    private func submit() {
+        if let error = model.goTo(reference) {
+            message = error
+            focused = true
+        } else {
+            dismiss()
+        }
     }
 }
 

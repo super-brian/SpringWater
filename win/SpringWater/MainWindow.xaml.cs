@@ -1134,6 +1134,32 @@ public partial class MainWindow : Window, IBibleHost
         ShowPassage(request);
     }
 
+    private void GoTo_OnClick(object sender, RoutedEventArgs e)
+    {
+        OpenGoTo();
+    }
+
+    private void OpenGoTo()
+    {
+        if (_translations.Count == 0)
+        {
+            return;
+        }
+
+        ShowReader();
+        var dialog = new GoToWindow { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Request is null)
+        {
+            return;
+        }
+
+        // A range opens at its first verse.
+        var part = dialog.Request.Parts[0];
+        var span = part.Spans[0];
+        NavigateTo(part.Book.Number, span.Chapter, span.StartVerse);
+        ActivePane().FocusCurrentVerse();
+    }
+
     private PassageRequest? _passageRequest;
 
     private void ShowPassage(PassageRequest request)
@@ -1772,14 +1798,29 @@ public partial class MainWindow : Window, IBibleHost
             return;
         }
 
-        if (e.Key == Key.F)
+        if (e.Key is Key.D1 or Key.NumPad1)
+        {
+            ShowReader();
+            e.Handled = true;
+            return;
+        }
+
+        // The go-to box in the reader, and word search on the other screens.
+        if (e.Key == Key.F && !_searchOpen && !_passageOpen)
+        {
+            e.Handled = true;
+            OpenGoTo();
+            return;
+        }
+
+        if (e.Key is Key.F or Key.D2 or Key.NumPad2)
         {
             Search_OnClick(this, new RoutedEventArgs());
             e.Handled = true;
             return;
         }
 
-        if (e.Key == Key.G)
+        if (e.Key is Key.G or Key.D3 or Key.NumPad3)
         {
             FocusGoto_OnClick(this, new RoutedEventArgs());
             e.Handled = true;

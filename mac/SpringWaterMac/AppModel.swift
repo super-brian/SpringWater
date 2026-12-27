@@ -107,6 +107,7 @@ final class AppModel: ObservableObject {
     @Published var searchFocus = 0
     @Published var passageFocus = 0
     @Published var showExamples = false
+    @Published var showGoTo = false
 
     let search = SearchModel()
     let passage = PassageModel()
@@ -275,6 +276,40 @@ final class AppModel: ObservableObject {
         mode = .search
         searchFocus += 1
         window?.title = windowTitle
+    }
+
+    /// ⌘F: the go-to box in the reader, and word search on the other screens.
+    func findFromKeyboard() {
+        if mode == .reader {
+            openGoTo()
+        } else {
+            showSearch()
+        }
+    }
+
+    func openGoTo() {
+        guard !translations.isEmpty else { return }
+        showReader()
+        showGoTo = true
+    }
+
+    /// Moves the reader to the first verse of a reference such as "마1" or "마 1:10".
+    /// Returns the message to show when the reference cannot be read.
+    func goTo(_ reference: String) -> String? {
+        switch BibleCatalog.tryParsePassage(reference) {
+        case .failed(let message):
+            return message
+        case .ok(let request):
+            guard let part = request.parts.first, let span = part.spans.first else { return nil }
+            navigate(
+                book: part.book.number,
+                chapter: span.chapter,
+                verse: span.startVerse,
+                recordHistory: true,
+                focus: true
+            )
+            return nil
+        }
     }
 
     func showPassage() {
@@ -1375,7 +1410,7 @@ final class AppModel: ObservableObject {
         let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if mods == .command, let chars = event.charactersIgnoringModifiers?.lowercased() {
             if chars == "f" {
-                showSearch()
+                findFromKeyboard()
                 return true
             }
             if chars == "g" {

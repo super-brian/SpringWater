@@ -117,7 +117,9 @@ public partial class PassageView : UserControl
 
     public void RebuildVersionMenu(IReadOnlyList<PassageFindEntry> finds)
     {
-        FillFindHistoryMenu(VersionMenu.Items, finds);
+        VersionMenu.Items.Clear();
+        AddFinds(VersionMenu.Items, finds);
+        VersionMenu.IsEnabled = VersionMenu.Items.Count > 0;
     }
 
     public void FillFindHistoryMenu(ItemCollection items, IReadOnlyList<PassageFindEntry> finds)
@@ -132,6 +134,11 @@ public partial class PassageView : UserControl
         }
 
         items.Add(new Separator());
+        AddFinds(items, finds);
+    }
+
+    private void AddFinds(ItemCollection items, IReadOnlyList<PassageFindEntry> finds)
+    {
         foreach (var find in finds.Take(20))
         {
             var label = DescribeFind(find);
@@ -145,6 +152,11 @@ public partial class PassageView : UserControl
             item.Click += (_, _) => FindHistoryRequested?.Invoke(this, entry);
             items.Add(item);
         }
+    }
+
+    private void ReaderVersions_OnClick(object sender, RoutedEventArgs e)
+    {
+        ReaderVersionsRequested?.Invoke(this, EventArgs.Empty);
     }
 
     public string DescribeFind(PassageFindEntry entry)

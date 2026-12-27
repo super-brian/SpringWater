@@ -196,6 +196,10 @@ struct PassagePaneView: View {
                 Button("입력예") { model.showExamples = true }
                     .help("성경절 입력 예")
                 versionMenu
+                Button("성경보기 버전들만 선택") { model.useReaderVersionsForPassage() }
+                    .help("성경보기에 열린 번역만 선택")
+                    .controlSize(.small)
+                    .fixedSize()
                 versionButton("A", "모든 번역") { model.setPassageVersions("all") }
                 versionButton("K", "한글 성경") { model.setPassageVersions("korean") }
                 versionButton("E", "영문 성경") { model.setPassageVersions("english") }
@@ -235,14 +239,10 @@ struct PassagePaneView: View {
     }
 
     private var versionMenu: some View {
-        Menu {
-            Button("성경보기 버전들만") { model.useReaderVersionsForPassage() }
-            let finds = model.settings.PassageFindHistory.filter { !model.describePassageFindHistory($0).isEmpty }
-            if !finds.isEmpty {
-                Divider()
-                ForEach(Array(finds.enumerated()), id: \.offset) { _, entry in
-                    Button(model.describePassageFindHistory(entry)) { model.applyPassageFindHistory(entry) }
-                }
+        let finds = model.settings.PassageFindHistory.filter { !model.describePassageFindHistory($0).isEmpty }
+        return Menu {
+            ForEach(Array(finds.enumerated()), id: \.offset) { _, entry in
+                Button(model.describePassageFindHistory(entry)) { model.applyPassageFindHistory(entry) }
             }
         } label: {
             HStack(spacing: 6) {
@@ -254,6 +254,7 @@ struct PassagePaneView: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+        .disabled(finds.isEmpty)
     }
 
     private func versionButton(_ title: String, _ help: String, action: @escaping () -> Void) -> some View {
