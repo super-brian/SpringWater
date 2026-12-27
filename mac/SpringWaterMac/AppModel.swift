@@ -133,7 +133,7 @@ final class AppModel: ObservableObject {
     }
 
     var windowTitle: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.2"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let modeName: String
         switch mode {
         case .reader:

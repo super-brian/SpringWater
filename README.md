@@ -6,7 +6,7 @@
 
 샘물(SpringWater)은 예전 Bethlehem 프로그램을 다시 만든 성경 읽기 프로그램입니다. Windows 앱(WPF)과 Mac 앱(SwiftUI)이 있습니다. 같은 `.bdf` 파일을 읽고, 한글 번역과 영어 번역을 함께 보여 줍니다.
 
-창 제목에는 버전이 붙습니다. Windows 앱은 `win/SpringWater/SpringWater.csproj`의 버전이고 지금은 1.0.2입니다. Mac 앱은 Xcode 프로젝트의 `MARKETING_VERSION`이고 지금은 1.0.3입니다.
+창 제목에는 버전이 붙습니다. 두 앱은 같은 버전을 쓰고, 커밋할 때마다 버전이 올라갑니다. 버전은 Windows 앱은 `win/SpringWater/SpringWater.csproj`, Mac 앱은 Xcode 프로젝트의 `MARKETING_VERSION`에 있습니다.
 
 아래 단축키는 Windows 기준입니다. Mac에서는 Ctrl 대신 ⌘, Alt 대신 ⌥를 누릅니다. 화면 사진은 예전 Windows 버전입니다.
 
@@ -90,7 +90,7 @@ Release 빌드는 앱을 `publish/SpringWater.app`에 복사하고, 전에 있�
 
 SpringWater is a Bible reader rebuilt from the old Bethlehem program, with a Windows app (WPF) and a Mac app (SwiftUI). The Korean name is 샘물. It reads the same `.bdf` files and shows Korean and English translations together.
 
-The window title includes the version. The Windows app takes it from `win/SpringWater/SpringWater.csproj` (currently 1.0.2), and the Mac app from `MARKETING_VERSION` in the Xcode project (currently 1.0.3).
+The window title includes the version. Both apps share one version, which goes up with every commit. The Windows app takes it from `win/SpringWater/SpringWater.csproj`, and the Mac app from `MARKETING_VERSION` in the Xcode project.
 
 Shortcuts below are for Windows. On a Mac, press ⌘ for Ctrl and ⌥ for Alt. The screenshots show an older Windows version.
 
